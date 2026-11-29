@@ -1,55 +1,57 @@
 import { useContext, useRef } from "react";
 import Marquee from "../components/Marquee";
 import gsap from "gsap";
-import { SplitText } from "gsap/all";
+import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { LoadingContext } from "../components/LoadingContext";
 import { useGSAP } from "@gsap/react";
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, SplitText);
+
+const items = [
+  "Inovation",
+  "Precision",
+  "Trust",
+  "Creativity",
+  "Excellence",
+  "Collaboration",
+];
+
+const items2 = [
+  "Passion",
+  "Dedication",
+  "Expertise",
+  "Quality",
+  "Integrity",
+  "Vision",
+  "Commitment",
+];
 
 const ContactSummary = () => {
   const containerRef = useRef(null);
-  const paragraphRef = useRef([null]);
-  const items = [
-    "Inovation",
-    "Precision",
-    "Trust",
-    "Creativity",
-    "Excellence",
-    "Collaboration",
-  ];
-
-  const items2 = [
-    "Passion",
-    "Dedication",
-    "Expertise",
-    "Quality",
-    "Integrity",
-    "Vision",
-    "Commitment",
-  ];
-
+  const paragraphRef = useRef(null);
   const { isLoaded } = useContext(LoadingContext);
 
   useGSAP(
-    () => {
+    (_, contextSafe) => {
       if (!isLoaded) return;
 
-      let split;
+      let isCancelled = false;
+      let split = null;
 
-      document.fonts.ready.then(() => {
-        gsap.to(containerRef.current, {
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start: "center center",
-            end: "+=800",
-            pin: true,
-            pinSpacing: true,
-          },
+      const setup = contextSafe(() => {
+        if (isCancelled || !containerRef.current || !paragraphRef.current) {
+          return;
+        }
+
+        ScrollTrigger.create({
+          trigger: containerRef.current,
+          start: "center center",
+          end: "+=800",
+          pin: true,
+          pinSpacing: true,
         });
 
-        // SplitText Metin Parçalama
         split = new SplitText(paragraphRef.current, { type: "chars" });
 
         gsap.from(split.chars, {
@@ -59,39 +61,43 @@ const ContactSummary = () => {
           duration: 0.6,
           stagger: 0.02,
           ease: "power2.out",
+          force3D: true,
           scrollTrigger: {
             trigger: paragraphRef.current,
             start: "top center",
             end: "bottom center",
-            scrub: 1.5,
+            scrub: 1,
           },
         });
 
         ScrollTrigger.refresh();
       });
 
+      document.fonts.ready.then(setup);
+
       return () => {
+        isCancelled = true;
         if (split) {
           split.revert();
         }
       };
     },
     {
-      dependencies: [isLoaded], // isLoaded true olduğunda bu kod bloğu çalışacak
-      scope: containerRef, // Sadece bu bileşen içindeki elementleri hedef al
+      dependencies: [isLoaded],
+      scope: containerRef,
     },
   );
 
   return (
     <section
       ref={containerRef}
-      className="flex flex-col items-center justify-center min-h-screen gap-30 md:gap-y-20 mt-32"
+      className="flex flex-col items-center justify-center min-h-screen gap-y-12 md:gap-y-16 lg:gap-y-24 py-12 md:py-16 lg:py-20 overflow-hidden"
     >
       <Marquee items={items} reverse={false} />
 
       <div
         ref={paragraphRef}
-        className="overflow-hidden flex flex-col justify-center font-extralight text-center  contact-text-responsive "
+        className="overflow-hidden flex flex-col justify-center font-extralight text-center contact-text-responsive section-px"
       >
         <p>
           " Let's build a <br />

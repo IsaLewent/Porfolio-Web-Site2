@@ -125,6 +125,23 @@ export const projects = [
       { id: 6, name: "Vite" },
     ],
   },
+  {
+    id: 5,
+    name: "WebGL Black Hole",
+    description:
+      "An interactive 3D gravitational lensing simulation built with Three.js, custom GLSL shaders, and Vanilla JavaScript. Features a multi-pass camera-angle distortion pipeline, relativistic Doppler beaming across the accretion disc, a baked procedural electric nebula, and a cinematic GSAP camera intro with dynamic FOV.",
+    href: "https://isalevent-black-hole.vercel.app/",
+    disabled: false,
+    image: "/assets/projects/webgl-black-hole.webp",
+    frameworks: [
+      { id: 1, name: "Vanilla JavaScript" },
+      { id: 2, name: "Three.js (WebGL)" },
+      { id: 3, name: "GLSL Shaders" },
+      { id: 4, name: "GSAP" },
+      { id: 5, name: "Vite" },
+      { id: 6, name: "Tweakpane" },
+    ],
+  },
 ];
 
 export const socials = [

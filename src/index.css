@@ -120,8 +120,7 @@ html,
 body {
   background-color: #e5e5e0;
   color: black;
-  scroll-behavior: smooth;
-  /* overflow-x: hidden; */
+  overflow-x: clip;
   font-family: var(--font-amiamie);
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE ve eski Edge */
@@ -136,17 +135,38 @@ body::-webkit-scrollbar {
 }
 
 @utility banner-text-responsive {
-  @apply text-[68px] sm:text-[118px] md:text-[126px] lg:text-[152px] leading-9 sm:leading-16 lg:leading-20;
+  @apply text-[54px] min-[400px]:text-[66px] sm:text-[96px] md:text-[120px] lg:text-[148px] leading-[0.9] tracking-tight;
 }
 
 @utility value-text-responsive {
-  @apply text-2xl md:text-[26px] lg:text-[32px];
+  @apply text-lg sm:text-xl md:text-2xl lg:text-[30px];
 }
 
 @utility marquee-text-responsive {
-  @apply text-[28px] sm:text-[36px] lg:text-[42px];
+  @apply text-[22px] sm:text-[28px] md:text-[34px] lg:text-[42px];
 }
 
 @utility contact-text-responsive {
-  @apply text-[24px] sm:text-[32px] md:text-[64px] xl:text-[100px];
+  @apply text-[19px] min-[420px]:text-[23px] sm:text-[32px] md:text-[44px] lg:text-[64px] xl:text-[92px];
+}
+
+/* 3 Cihaz (Telefon / Tablet / Bilgisayar) Ortak Boşluk Sistemi */
+@utility section-px {
+  @apply px-5 md:px-10 lg:px-12;
+}
+
+@utility header-pt {
+  @apply pt-14 md:pt-20 lg:pt-24;
+}
+
+@utility header-gap {
+  @apply gap-4 md:gap-6 lg:gap-8;
+}
+
+@utility header-mb {
+  @apply mb-6 md:mb-8 lg:mb-10;
+}
+
+@utility desc-py {
+  @apply py-8 md:py-11 lg:py-14;
 }

@@ -1,5 +1,6 @@
 import gsap from "gsap";
-import { ScrollTrigger, SplitText } from "gsap/all";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
 import { useContext, useEffect, useRef } from "react";
 import { LoadingContext } from "./LoadingContext";
 
@@ -7,30 +8,41 @@ gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
   const containerRef = useRef(null);
-  const lines = text.split("\n").filter((line) => line.trim() !== ""); // ! Aşağıya alıyor.
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
   const { isLoaded } = useContext(LoadingContext);
 
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || !containerRef.current) return;
 
-    // ! Fontlari yüklemesini bekle
+    let isCancelled = false;
+    let msgSplit = null;
+    let tl = null;
+
     document.fonts.ready.then(() => {
-      const msgSplit = new SplitText(
-        containerRef.current.querySelectorAll(".first-message"),
-        {
-          type: "lines, words",
-          linesClass: "split-line",
-        },
-      );
+      if (isCancelled || !containerRef.current) return;
 
-      gsap.set(msgSplit.words, { yPercent: 100, opacity: 0 });
+      const targets = containerRef.current.querySelectorAll(".first-message");
+      if (!targets.length) return;
 
-      const tl = gsap.timeline({
+      msgSplit = new SplitText(targets, {
+        type: "lines, words",
+        linesClass: "split-line",
+      });
+
+      gsap.set(msgSplit.words, { yPercent: 100, opacity: 0, force3D: true });
+
+      tl = gsap.timeline({
         scrollTrigger: {
           trigger: containerRef.current,
           start: withScrollTrigger ? "top center" : "top 90%",
           end: "bottom center",
           once: true,
+        },
+        onComplete: () => {
+          if (msgSplit) {
+            msgSplit.revert();
+            msgSplit = null;
+          }
         },
       });
 
@@ -40,20 +52,27 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
         opacity: 1,
         ease: "circ.out",
         duration: 0.6,
+        force3D: true,
         stagger: {
           each: 0.04,
           from: "start",
         },
       });
     });
-  }, [isLoaded, withScrollTrigger]);
+
+    return () => {
+      isCancelled = true;
+      if (tl) tl.kill();
+      if (msgSplit) msgSplit.revert();
+    };
+  }, [isLoaded, withScrollTrigger, text]);
 
   return (
     <div ref={containerRef} className={`message-content ${classname || ""}`}>
       {lines.map((line, index) => (
         <span
           key={index}
-          className="block leading-relaxed tracking-wide first-message sm:text-end text-start sm:text-2xl text-xl"
+          className="block leading-relaxed tracking-wide first-message text-end text-sm min-[400px]:text-base sm:text-xl md:text-2xl"
         >
           {line}
         </span>

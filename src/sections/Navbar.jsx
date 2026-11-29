@@ -2,31 +2,34 @@ import { useEffect, useRef, useState } from "react";
 import { socials } from "../constants";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { Link } from "react-scroll";
+import { ScrollSmoother } from "gsap/ScrollSmoother";
 
 const Navbar = () => {
-  const navRef = useRef();
+  const navRef = useRef(null);
   const linksRef = useRef([]);
   const contactRef = useRef(null);
   const toplineRef = useRef(null);
   const bottomlineref = useRef(null);
   const tl = useRef(null);
-  const [isOpen, setIsopen] = useState(false);
   const iconTl = useRef(null);
+  const [isOpen, setIsopen] = useState(false);
   const [showBurger, setShowBurger] = useState(true);
 
   useGSAP(() => {
     gsap.set(navRef.current, {
       xPercent: 100,
+      force3D: true,
     });
     gsap.set(linksRef.current, {
       opacity: 0,
       xPercent: 200,
+      force3D: true,
     });
 
     gsap.set(contactRef.current, {
       opacity: 0,
       xPercent: -200,
+      force3D: true,
     });
 
     tl.current = gsap
@@ -64,7 +67,7 @@ const Navbar = () => {
         rotate: -45,
         y: 3.3,
         duration: 0.3,
-        ease: "power2.inout",
+        ease: "power2.inOut",
       })
       .to(
         bottomlineref.current,
@@ -80,69 +83,98 @@ const Navbar = () => {
 
   useEffect(() => {
     let lastScrollY = window.scrollY;
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
+    let ticking = false;
 
-      setShowBurger(currentScrollY <= lastScrollY || currentScrollY < 10);
-      lastScrollY = currentScrollY;
+    const handleScroll = () => {
+      if (ticking) return;
+      ticking = true;
+
+      requestAnimationFrame(() => {
+        const currentScrollY = window.scrollY;
+        const shouldShow =
+          currentScrollY <= lastScrollY || currentScrollY < 10;
+        setShowBurger((prev) => (prev === shouldShow ? prev : shouldShow));
+        lastScrollY = currentScrollY;
+        ticking = false;
+      });
     };
-    window.addEventListener("scroll", handleScroll, {
-      passive: true,
-    });
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  });
+  }, []);
 
   const toggleMenu = () => {
     if (isOpen) {
-      tl.current.reverse();
-      iconTl.current.reverse();
+      tl.current?.reverse();
+      iconTl.current?.reverse();
     } else {
-      tl.current.play();
-      iconTl.current.play();
+      tl.current?.play();
+      iconTl.current?.play();
     }
-    setIsopen(!isOpen);
+    setIsopen((prev) => !prev);
   };
+
+  const handleNavClick = (section) => {
+    if (isOpen) {
+      tl.current?.reverse();
+      iconTl.current?.reverse();
+      setIsopen(false);
+    }
+
+    const smoother = ScrollSmoother.get();
+    if (smoother) {
+      smoother.scrollTo(`#${section}`, true, "top top");
+    } else {
+      const target = document.getElementById(section);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  };
+
   return (
     <>
       <nav
         ref={navRef}
-        className="fixed z-50 flex flex-col justify-between w-full h-full px-10 bg-black uppercase text-white/80 py-28 gap-y-10 md:w-1/2 md:left-1/2 overflow-hidden"
+        className="fixed z-50 flex flex-col justify-between w-full h-full section-px bg-black uppercase text-white/80 py-24 md:py-28 gap-y-8 md:w-3/5 md:left-2/5 lg:w-1/2 lg:left-1/2 overflow-y-auto overflow-x-hidden will-change-transform"
       >
-        <div className="flex flex-col text-5xl gap-y-4 md:text-6xl lg:text-8xl">
+        <div className="flex flex-col text-4xl sm:text-5xl gap-y-4 md:text-6xl lg:text-7xl xl:text-8xl">
           {["Home", "Services", "Work", "Contact"].map((section, index) => (
-            <div key={index} ref={(el) => (linksRef.current[index] = el)}>
-              <Link
-                to={`${section}`}
-                smooth
-                offset={0}
-                duration={50}
-                className="transition-all duration-300 cursor-pointer hover:text-white"
+            <div key={section} ref={(el) => (linksRef.current[index] = el)}>
+              <button
+                type="button"
+                onClick={() => handleNavClick(section)}
+                className="uppercase text-left transition-colors duration-300 cursor-pointer hover:text-white"
               >
                 {section}
-              </Link>
+              </button>
             </div>
           ))}
         </div>
         <div
           ref={contactRef}
-          className="flex flex-col flex-wrap justify-between gap-8 md:flex-row "
+          className="flex flex-col flex-wrap justify-between gap-6 xl:flex-row"
         >
-          <div className="font-light ">
-            <p className="tracking-wider text-white/50">E-mail</p>
-            <p className="text-xl md:text-2xl lowercase text-white tracking-widest cursor-pointer mt-2">
+          <div className="font-light min-w-0">
+            <p className="tracking-wider text-white/50 text-sm sm:text-base">
+              E-mail
+            </p>
+            <p className="text-base sm:text-xl lg:text-2xl lowercase text-white tracking-wider sm:tracking-widest cursor-pointer mt-2 break-all">
               isalevent1242@gmail.com
             </p>
           </div>
           <div className="font-light">
-            <p className="tracking-wider text-white/50">Social Media</p>
-            <div className="flex flex-col flex-nowrap  md:flex-row gap-x-2 gap-y-2 mt-2 ">
-              {socials.map((social, index) => (
+            <p className="tracking-wider text-white/50 text-sm sm:text-base">
+              Social Media
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2">
+              {socials.map((social) => (
                 <a
                   target="_blank"
+                  rel="noreferrer"
                   href={social.href}
-                  key={index}
-                  className="cursor-pointer hover:text-white text-sm md:text-2xl uppercase tracking-widest transition-colors duration-200
-              "
+                  key={social.name}
+                  className="cursor-pointer hover:text-white text-sm sm:text-base lg:text-xl uppercase tracking-widest transition-colors duration-200"
                 >
                   {social.name}
                 </a>
@@ -152,10 +184,10 @@ const Navbar = () => {
         </div>
       </nav>
       <div
-        className="fixed z-50 flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full cursor-pointer md:w-20 md:h-20 top-4 right-10 "
+        className="fixed z-50 flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full cursor-pointer md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 transition-[clip-path] duration-300"
         onClick={toggleMenu}
         style={
-          showBurger
+          showBurger || isOpen
             ? { clipPath: "circle(50% at 50% 50%)" }
             : { clipPath: "circle(0% at 50% 50%)" }
         }
@@ -163,11 +195,11 @@ const Navbar = () => {
         <span
           ref={toplineRef}
           className="h-0.5 w-10 md:w-12 bg-white rounded-full"
-        ></span>
+        />
         <span
           ref={bottomlineref}
           className="h-0.5 w-10 md:w-12 bg-white rounded-full"
-        ></span>
+        />
       </div>
     </>
   );

@@ -2,8 +2,11 @@ import { useRef } from "react";
 import { servicesData } from "../constants";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { SplitText } from "gsap/all";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
 import { useMediaQuery } from "react-responsive";
+
+gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const Services = () => {
   const isMobile = useMediaQuery({ maxWidth: "768px" });
@@ -11,227 +14,252 @@ const Services = () => {
     ? "Secure & Performant Full-Stack Web | Smooth UX "
     : `I build secure, high performance \n full-stack webs with smoothUX \n to drive growth not headacahes`;
 
+  const sectionRef = useRef(null);
   const servicesRefs = useRef([]);
   const contextRef = useRef(null);
   const headerRef = useRef(null);
   const containerRef = useRef(null);
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
-  useGSAP(() => {
-    // ! Header Kısmı
-    const tL = gsap.timeline({
-      scrollTrigger: {
-        trigger: contextRef.current,
-        start: "top center",
-      },
-    });
+  useGSAP(
+    (_, contextSafe) => {
+      let isCancelled = false;
+      const splits = [];
 
-    tL.from(contextRef.current, {
-      x: "100vw",
-      duration: 1,
-      ease: "circ.inOut",
-    });
-
-    tL.from(
-      headerRef.current,
-      {
-        delay: 0,
-        duration: 1,
-        x: "100vw",
-        ease: "power3.inOut",
-        opacity: 0,
-      },
-      "<+0.2",
-    );
-
-    // ! Fontların Yüklenmesini Bekle ve Header Metin Animasyonu
-    document.fonts.ready.then(() => {
-      const msgSplit = new SplitText(
-        containerRef.current.querySelectorAll(".first-message"),
-        {
-          type: "lines, words",
-          linesClass: "split-line",
-        },
-      );
-
-      gsap.set(msgSplit.words, { yPercent: 100, opacity: 0 });
-
-      const tl = gsap.timeline({
+      const tL = gsap.timeline({
         scrollTrigger: {
-          trigger: containerRef.current,
-          start: "top center",
+          trigger: sectionRef.current,
+          start: "top 88%",
           once: true,
         },
       });
 
-      tl.to(msgSplit.words, {
-        yPercent: 0,
-        delay: 0.3,
-        opacity: 1,
+      tL.from(contextRef.current, {
+        x: "100vw",
+        duration: 0.85,
         ease: "circ.out",
-        duration: 0.6,
-        stagger: {
-          each: 0.04,
-          from: "start",
+        force3D: true,
+      });
+
+      tL.from(
+        headerRef.current,
+        {
+          duration: 0.85,
+          x: "40vw",
+          ease: "power3.out",
+          opacity: 0,
+          force3D: true,
         },
-      });
+        "<+0.1",
+      );
 
-      // ! Yetenekler (Services) Kısmı
-      servicesRefs.current.forEach((el) => {
-        if (!el) return;
+      const setupSplitAnimations = contextSafe(() => {
+        if (isCancelled || !containerRef.current) return;
 
-        const q = gsap.utils.selector(el);
+        const msgTargets =
+          containerRef.current.querySelectorAll(".first-message");
+        if (msgTargets.length) {
+          const msgSplit = new SplitText(msgTargets, {
+            type: "lines, words",
+            linesClass: "split-line",
+          });
+          splits.push(msgSplit);
 
-        // Metinleri Parçalama (Senin İstediğin Özelliklerde)
-        const titleSplit = new SplitText(q(".services-title"), {
-          type: "chars",
-        });
-        const descSplit = new SplitText(q(".services-description"), {
-          type: "words",
-        });
-        const numSplit = new SplitText(q(".services-number"), {
-          type: "chars",
-        });
-        const numTitleSplit = new SplitText(q(".services-number-title"), {
-          type: "chars",
-        });
-
-        const border = q(".services-border");
-
-        // HATA ÇÖZÜMÜ BURADA: Timeline başlamadan önce her şeyi anında gizle!
-        gsap.set(
-          [
-            titleSplit.chars,
-            descSplit.words,
-            numSplit.chars,
-            numTitleSplit.chars,
-          ],
-          {
+          gsap.set(msgSplit.words, {
+            yPercent: 100,
             opacity: 0,
-          },
-        );
-        const tlServices = gsap.timeline({
-          scrollTrigger: {
-            trigger: el,
-            start: "top 60%",
-            once: true,
-          },
-        });
+            force3D: true,
+          });
 
-        // 1. Önce Kapsayıcının Kendi Efekti (clipPath)
-        tlServices.fromTo(
-          border,
-          { clipPath: "polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)" },
-          {
-            clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
-            duration: 0.8,
-            ease: "power2.inOut",
-          },
-          "-=0.2",
-        );
-
-        // 2. Title: Aşağıdan Yukarı, Harf Harf
-        tlServices
-          .fromTo(
-            titleSplit.chars,
-            { y: 50, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.6,
-              stagger: 0.02,
-              ease: "back.out(1.5)",
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: containerRef.current,
+              start: "top 80%",
+              once: true,
             },
-            "-=0.4", // clipPath bitmeden 0.4 sn önce girer
-          )
+            onComplete: () => msgSplit.revert(),
+          });
 
-          // 3. Description: Aşağıdan Yukarı, Kelime Kelime
-          .fromTo(
-            descSplit.words,
-            { y: 20, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.5,
-              stagger: 0.01,
-              ease: "power2.out",
+          tl.to(msgSplit.words, {
+            yPercent: 0,
+            delay: 0.2,
+            opacity: 1,
+            ease: "circ.out",
+            duration: 0.6,
+            force3D: true,
+            stagger: {
+              each: 0.04,
+              from: "start",
             },
-            "-=0.4", // Başlık bitmeden girer
-          )
+          });
+        }
 
-          // 4. Number (01, 02): Soldan Sağa, Harf Harf
-          .fromTo(
-            numSplit.chars,
-            { x: -30, opacity: 0 },
-            {
-              x: 0,
-              opacity: 1,
-              duration: 0.5,
-              stagger: 0.03,
-              ease: "power3.out",
-            },
-            "-=0.4",
-          )
+        servicesRefs.current.forEach((el) => {
+          if (!el) return;
 
-          // 5. Number Title (Liste Başlığı): Sağdan Sola, Harf Harf
-          .fromTo(
-            numTitleSplit.chars,
-            { x: 30, opacity: 0 },
+          const q = gsap.utils.selector(el);
+
+          const titleSplit = new SplitText(q(".services-title"), {
+            type: "chars",
+          });
+          const descSplit = new SplitText(q(".services-description"), {
+            type: "words",
+          });
+          const numSplit = new SplitText(q(".services-number"), {
+            type: "chars",
+          });
+          const numTitleSplit = new SplitText(q(".services-number-title"), {
+            type: "chars",
+          });
+          splits.push(titleSplit, descSplit, numSplit, numTitleSplit);
+
+          const border = q(".services-border");
+
+          gsap.set(
+            [
+              titleSplit.chars,
+              descSplit.words,
+              numSplit.chars,
+              numTitleSplit.chars,
+            ],
             {
-              x: 0,
-              opacity: 1,
-              duration: 0.5,
-              stagger: 0.01,
-              ease: "power3.out",
+              opacity: 0,
+              force3D: true,
             },
-            "-=0.4", // Numaralarla tamamen aynı anda senkron başlar
           );
+
+          const tlServices = gsap.timeline({
+            scrollTrigger: {
+              trigger: el,
+              start: "top 75%",
+              once: true,
+            },
+            onComplete: () => {
+              titleSplit.revert();
+              descSplit.revert();
+              numSplit.revert();
+              numTitleSplit.revert();
+            },
+          });
+
+          tlServices
+            .fromTo(
+              border,
+              { clipPath: "polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)" },
+              {
+                clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
+                duration: 0.8,
+                ease: "power2.inOut",
+              },
+              "-=0.2",
+            )
+            .fromTo(
+              titleSplit.chars,
+              { y: 50, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.6,
+                stagger: 0.02,
+                ease: "back.out(1.5)",
+                force3D: true,
+              },
+              "-=0.4",
+            )
+            .fromTo(
+              descSplit.words,
+              { y: 20, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.5,
+                stagger: 0.01,
+                ease: "power2.out",
+                force3D: true,
+              },
+              "-=0.4",
+            )
+            .fromTo(
+              numSplit.chars,
+              { x: -30, opacity: 0 },
+              {
+                x: 0,
+                opacity: 1,
+                duration: 0.5,
+                stagger: 0.03,
+                ease: "power3.out",
+                force3D: true,
+              },
+              "-=0.4",
+            )
+            .fromTo(
+              numTitleSplit.chars,
+              { x: 30, opacity: 0 },
+              {
+                x: 0,
+                opacity: 1,
+                duration: 0.5,
+                stagger: 0.01,
+                ease: "power3.out",
+                force3D: true,
+              },
+              "-=0.4",
+            );
+        });
       });
-    });
-  }, []); // Scope bağımlılıkları useGSAP ile otomatik yönetilir
+
+      document.fonts.ready.then(setupSplitAnimations);
+
+      return () => {
+        isCancelled = true;
+        splits.forEach((s) => s.revert());
+      };
+    },
+    { scope: sectionRef, dependencies: [isMobile] },
+  );
 
   return (
     <section
       id="Services"
-      className="min-h-screen bg-black rounded-t-lg md:rounded-t-4xl z-50"
+      ref={sectionRef}
+      className="min-h-screen bg-black rounded-t-2xl md:rounded-t-4xl z-50 overflow-hidden pb-4 md:pb-8 lg:pb-10"
     >
-      <div className="sm:mb-52 mb-36 ">
-        <div>
-          <div ref={contextRef}>
+      <div>
+        <div ref={contextRef} className="will-change-transform">
+          <div style={{ clipPath: "polygon(0 0, 100% 0%, 100% 100%, 0% 100%)" }}>
             <div
-              style={{ clipPath: "polygon(0 0, 100% 0%, 100% 100%, 0% 100%)" }}
+              ref={headerRef}
+              className="flex flex-col justify-center items-start header-gap header-pt"
             >
-              <div
-                ref={headerRef}
-                className="flex flex-col justify-center items-start gap-12 pt-16 sm:gap-16"
-              >
-                <p className="sm:text-sm text-xs font-light tracking-[0.5rem] uppercase text-balance px-12 text-white ">
-                  {isMobile
-                    ? "behind the scene i beyond the screen"
-                    : "Behind the scene , i beyond the screen"}
-                </p>
-                <div className="px-12 mb-15">
-                  <h1 className="flex flex-col flex-wrap gap-12 text-white uppercase banner-text-responsive sm:gap-16 md:block">
-                    Service
-                  </h1>
-                </div>
+              <p className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-white">
+                {isMobile
+                  ? "behind the scene i beyond the screen"
+                  : "Behind the scene , i beyond the screen"}
+              </p>
+              <div className="section-px header-mb">
+                <h1 className="flex flex-col flex-wrap text-white uppercase banner-text-responsive md:block">
+                  Service
+                </h1>
               </div>
             </div>
-            <div className="relative px-10 border-t-2 text-white border-white" />
           </div>
+          <div className="relative border-t-2 text-white border-white" />
+        </div>
 
-          <div className="text-white absolute inset-x-2 sm:inset-x-0">
-            <div className="py-14 sm:py-14 text-balance flex-wrap overflow-hidden font-light uppercase value-text-responsive text-start">
-              <div ref={containerRef} className="sm:text-2xl text-lg px-12">
-                {lines.map((line, index) => (
-                  <span
-                    key={index}
-                    className="block leading-relaxed tracking-wide first-message "
-                  >
-                    {line}
-                  </span>
-                ))}
-              </div>
+        <div className="text-white relative w-full section-px">
+          <div className="desc-py text-balance flex-wrap overflow-hidden font-light uppercase value-text-responsive text-start">
+            <div
+              ref={containerRef}
+              className="text-base min-[400px]:text-lg sm:text-xl md:text-2xl"
+            >
+              {lines.map((line, index) => (
+                <span
+                  key={index}
+                  className="block leading-relaxed tracking-wide first-message"
+                >
+                  {line}
+                </span>
+              ))}
             </div>
           </div>
         </div>
@@ -240,36 +268,33 @@ const Services = () => {
       {servicesData.map((service, index) => (
         <div
           ref={(el) => (servicesRefs.current[index] = el)}
-          key={index}
-          id={`serviceSection-${index}`} // HATA ÖNLEYİCİ: ID'ler benzersiz olmalı, index ekledim.
-          className="pt-6 pb-12 text-white bg-black "
+          key={service.title}
+          id={`serviceSection-${index}`}
+          className="text-white bg-black"
         >
           <div
-            className="services-border border-t-2 border-white mb-12 w-full"
+            className="services-border border-t-2 border-white w-full"
             style={{ clipPath: "polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)" }}
           />
-          <div className="flex items-center justify-between px-12 gap-4 font-light">
-            <div className="flex flex-col gap-6">
-              <h2 className="services-title text-2xl sm:text-4xl opacity-100">
+          <div className="flex items-center justify-between section-px py-8 md:py-10 lg:py-12 gap-4 font-light">
+            <div className="flex flex-col gap-4 md:gap-5 lg:gap-6">
+              <h2 className="services-title text-2xl md:text-3xl lg:text-4xl opacity-100">
                 {service.title}
               </h2>
-              <p className="services-description sm:text-xl text-sm leading-relaxed tracking-widest lg:text-xl text-white/70 text-pretty">
+              <p className="services-description text-sm md:text-lg lg:text-xl leading-relaxed tracking-wider lg:tracking-widest text-white/75 text-pretty">
                 {service.description}
               </p>
-              <div className="flex flex-col gap-2 sm:gap-4 text-white/80">
+              <div className="flex flex-col gap-2 md:gap-3 lg:gap-4 text-white/85 pt-1">
                 {service.items.map((item, itemIndex) => (
                   <div key={`item-${index}-${itemIndex}`}>
-                    <h3 className="flex">
-                      <span className="services-number sm:mr-12 mr-6 pt-2 sm:text-2xl text-lg -text-white/30">
+                    <h3 className="flex items-baseline">
+                      <span className="services-number mr-5 md:mr-8 lg:mr-12 text-lg md:text-xl lg:text-2xl text-white/40 shrink-0">
                         0{itemIndex + 1}
                       </span>
-                      <p className="services-number-title sm:text-2xl text-lg mt-2 ">
+                      <p className="services-number-title text-lg md:text-xl lg:text-2xl">
                         {item.title}
                       </p>
                     </h3>
-                    {/* {itemIndex < service.items.length - 1 && (
-                      <div className="mt-2 w-full bg-white/30 h-[1px]" />
-                    )} */}
                   </div>
                 ))}
               </div>

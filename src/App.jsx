@@ -1,75 +1,96 @@
+import { useContext, useEffect, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ScrollSmoother } from "gsap/ScrollSmoother";
+import { useGSAP } from "@gsap/react";
+import { useProgress } from "@react-three/drei";
+
 import Navbar from "./sections/Navbar";
 import Hero from "./sections/Hero";
-import gsap from "gsap";
-import { ScrollSmoother } from "gsap/all";
 import ServicesSummary from "./sections/ServicesSummary";
 import Services from "./sections/Services";
 import Works from "./sections/Works";
-import { useGSAP } from "@gsap/react";
 import ContactSummary from "./sections/ContactSummary";
 import Contact from "./sections/Contact";
-import { useProgress } from "@react-three/drei";
-import { useEffect, useState } from "react";
-import { LoadingProvider } from "./components/LoadingContext";
+import { LoadingContext, LoadingProvider } from "./components/LoadingContext";
+import StatsMonitor from "./components/StatsMonitor";
 
-gsap.registerPlugin(ScrollSmoother);
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
-const App = () => {
-  const { progress } = useProgress();
-
-  const [isReady, setIsRead] = useState(false);
+const LoaderOverlay = ({ onReady }) => {
+  const { progress, active } = useProgress();
+  const { setIsLoaded } = useContext(LoadingContext);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    if (progress === 100) {
-      setIsRead(true);
+    if (progress === 100 || (!active && progress > 0)) {
+      setIsLoaded(true);
+      onReady();
+      setVisible(false);
     }
-  }, [progress]);
+  }, [progress, active, setIsLoaded, onReady]);
+
+  if (!visible) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black text-white transition-opacity duration-700 font-light">
+      <p className="mb-4 text-xl tracking-widest animate-pulse">
+        Loading {Math.floor(progress)}%
+      </p>
+      <div className="relative h-1 overflow-hidden rounded-2xl w-60 bg-white/20">
+        <div
+          className="absolute top-0 left-0 h-full transition-all duration-300 bg-white"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+    </div>
+  );
+};
+
+const App = () => {
+  const [isReady, setIsReady] = useState(false);
 
   useGSAP(() => {
-    ScrollSmoother.create({
-      smooth: 3,
-      effects: true,
-      smoothTouch: 0.1,
-    });
-  });
+    // Use native hardware-composited touch scrolling on mobile/touch devices to prevent touch-scroll jank;
+    // enable GSAP ScrollSmoother only on desktop pointer devices without unused data-speed effects scanning.
+    const isTouchDevice =
+      ScrollTrigger.isTouch === 1 ||
+      window.matchMedia("(pointer: coarse)").matches;
+
+    if (!isTouchDevice) {
+      ScrollSmoother.create({
+        wrapper: "#smooth-wrapper",
+        content: "#smooth-content",
+        smooth: 1.4,
+        effects: false,
+        smoothTouch: false,
+      });
+    }
+  }, []);
+
   return (
     <LoadingProvider>
-      <>
-        {!isReady && (
-          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black text-white transition-opacity duration-700 font-light">
-            <p className="mb-4 text-xl tracking-widest animate-pulse">
-              Loading {Math.floor(progress)}%
-            </p>
-            {/* Arka plan çubuğu (typo düzeltildi) */}
-            <div className="relative h-1 overflow-hidden rounded-2xl w-60 bg-white/20">
-              {/* Dol dolan çubuk (bu satırı doğru eklemişsiniz) */}
-              <div
-                className="absolute top-0 left-0 h-full transition-all duration-300 bg-white"
-                style={{ width: `${progress}%` }}
-              ></div>
-            </div>
-          </div>
-        )}
+      <StatsMonitor />
+      <LoaderOverlay onReady={() => setIsReady(true)} />
 
-        <div
-          className={`${
-            isReady ? "opacity-100 " : "opacity-0 "
-          } transition-opacity duration-100`}
-        >
-          <Navbar />
-          <div id="smooth-wrapper">
-            <div id="smooth-content">
-              <Hero id="Home" />
-              <ServicesSummary />
-              <Services />
-              <Works />
-              <ContactSummary />
-              <Contact />
-              {/* <FpsCounter /> */}
-            </div>
+      <div
+        className={`${
+          isReady ? "opacity-100" : "opacity-0"
+        } transition-opacity duration-100`}
+      >
+        <Navbar />
+        <div id="smooth-wrapper">
+          <div id="smooth-content">
+            <Hero />
+            <ServicesSummary />
+            <Services />
+            <Works />
+            <ContactSummary />
+            <Contact />
           </div>
         </div>
-      </>
+      </div>
     </LoadingProvider>
   );
 };

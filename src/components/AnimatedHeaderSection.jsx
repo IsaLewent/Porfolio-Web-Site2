@@ -29,6 +29,7 @@ const AnimatedHeaderSection = ({
         x: "100vw",
         duration: 1,
         ease: "circ.inOut",
+        force3D: true,
       });
 
       tl.from(
@@ -38,6 +39,7 @@ const AnimatedHeaderSection = ({
           x: 350,
           ease: "power1.inOut",
           opacity: 0,
+          force3D: true,
         },
         "<+0.2",
       );
@@ -47,24 +49,24 @@ const AnimatedHeaderSection = ({
 
   return (
     <div>
-      <div ref={contextRef}>
+      <div ref={contextRef} className="will-change-transform">
         <div style={{ clipPath: "polygon(0 0, 100% 0%, 100% 100%, 0% 100%)" }}>
           <div
             ref={headerRef}
             className={
               withScrollTrigger
                 ? ""
-                : "flex flex-col justify-center  gap-12 pt-16 sm:gap-16 text-balance"
+                : "flex flex-col justify-center header-gap pt-20 md:pt-24 lg:pt-28 text-balance"
             }
           >
             <p
-              className={`text-xs sm:text-sm font-light tracking-[4px] uppercase text-balance px-10 ${textColor}`}
+              className={`text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px ${textColor}`}
             >
               {subtitle}
             </p>
-            <div className="px-10 mb-15">
+            <div className="section-px header-mb">
               <h1
-                className={`flex flex-col flex-wrap gap-12 ${textColor} uppercase banner-text-responsive sm:gap-16 md:block`}
+                className={`flex flex-col flex-wrap ${textColor} uppercase banner-text-responsive md:block`}
               >
                 {title}
               </h1>
@@ -74,13 +76,9 @@ const AnimatedHeaderSection = ({
         <div className={`relative text-black border-t-2 ${textColor}`} />
       </div>
 
-      <div className="absolute px-1 inset-x-2 sm:inset-x-0 ">
-        <div
-          className={
-            "py-12 sm:py-14  text-balance flex-wrap overflow-hidden font-light uppercase value-text-responsive text-center md:text-end"
-          }
-        >
-          <AnimateText classname={"px-4"} text={text}></AnimateText>
+      <div className="relative w-full section-px">
+        <div className="desc-py text-balance flex-wrap overflow-hidden font-light uppercase value-text-responsive text-end">
+          <AnimateText text={text} />
         </div>
       </div>
     </div>
