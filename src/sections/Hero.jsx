@@ -1,10 +1,63 @@
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Planet } from "../components/Planet.jsx";
-import { Environment, Float, Lightformer } from "@react-three/drei";
+import {
+  Environment,
+  Float,
+  Lightformer,
+  Preload,
+  useProgress,
+} from "@react-three/drei";
 import { useMediaQuery } from "react-responsive";
 import AnimatedHeaderSection from "../components/AnimatedHeaderSection.jsx";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { LoadingContext } from "../components/LoadingContext.jsx";
+
+// Pre-compiles all PBR shaders, uploads textures, and flushes 2 GPU frames
+// (including Environment PMREM) BEFORE signaling isLoaded so the Planet drop never stutters.
+const GpuWarmup = () => {
+  const { gl, scene, camera } = useThree();
+  const { active, progress } = useProgress();
+  const { isLoaded, setIsLoaded } = useContext(LoadingContext);
+  const compiledRef = useRef(false);
+  const warmFramesRef = useRef(0);
+
+  useFrame(() => {
+    if (isLoaded) return;
+    if (active || progress < 100) return;
+
+    if (!compiledRef.current) {
+      compiledRef.current = true;
+      scene.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.frustumCulled = false;
+        }
+      });
+      try {
+        gl.compile(scene, camera);
+      } catch {
+        // Ignore compile fallback issues
+      }
+      return;
+    }
+
+    warmFramesRef.current += 1;
+    if (warmFramesRef.current >= 3) {
+      setIsLoaded(true);
+    }
+  });
+
+  // Safety fallback in case asset progress settles at 0 or tab is backgrounded
+  useEffect(() => {
+    if (isLoaded) return;
+    const timer = setTimeout(() => {
+      if (!active) setIsLoaded(true);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [active, isLoaded, setIsLoaded]);
+
+  return null;
+};
 
 const Hero = () => {
   const isPhone = useMediaQuery({ maxWidth: 639 });
@@ -28,7 +81,7 @@ const Hero = () => {
   }, []);
 
   const planetScale = isPhone ? 0.68 : isTablet ? 0.85 : 1;
-  const canvasDpr = isPhone ? [1, 1.35] : isTablet ? [1, 1.5] : [1, 1.75];
+  const canvasDpr = isPhone ? [1, 1.25] : isTablet ? [1, 1.5] : [1, 1.75];
   const envResolution = isPhone ? 64 : isTablet ? 96 : 128;
 
   const text = `I help growing brands and startups
@@ -49,7 +102,7 @@ const Hero = () => {
             dpr={canvasDpr}
             gl={{
               antialias: true,
-              alpha: true,
+              alpha: false,
               powerPreference: "high-performance",
               stencil: false,
               toneMapping: THREE.ACESFilmicToneMapping,
@@ -58,9 +111,10 @@ const Hero = () => {
             }}
             camera={{ position: [0, 0, -10], fov: 17.5, near: 1, far: 20 }}
           >
+            <color attach="background" args={["#e5e5e0"]} />
             <ambientLight intensity={0.75} />
 
-            <Float speed={0.7}>
+            <Float speed={0.7} floatIntensity={isPhone ? 0.6 : 1}>
               <Planet scale={planetScale} />
             </Float>
             <Environment resolution={envResolution} frames={1}>
@@ -91,6 +145,8 @@ const Hero = () => {
                 />
               </group>
             </Environment>
+            <Preload all />
+            <GpuWarmup />
           </Canvas>
         </figure>
 

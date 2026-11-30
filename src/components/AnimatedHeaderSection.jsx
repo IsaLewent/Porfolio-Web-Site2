@@ -13,7 +13,8 @@ const AnimatedHeaderSection = ({
 }) => {
   const { isLoaded } = useContext(LoadingContext);
 
-  const contextRef = useRef(null);
+  const scopeRef = useRef(null);
+  const borderRef = useRef(null);
   const headerRef = useRef(null);
 
   useGSAP(
@@ -21,42 +22,47 @@ const AnimatedHeaderSection = ({
       if (!isLoaded) return;
 
       const tl = gsap.timeline({
-        delay: 0.1,
-        scrollTrigger: undefined,
+        delay: 0.15,
       });
 
-      tl.from(contextRef.current, {
-        x: "100vw",
-        duration: 1,
-        ease: "circ.inOut",
-        force3D: true,
-      });
-
-      tl.from(
-        headerRef.current,
+      tl.fromTo(
+        borderRef.current,
+        { scaleX: 0, transformOrigin: "left center" },
         {
-          duration: 1,
-          x: 350,
-          ease: "power1.inOut",
-          opacity: 0,
+          scaleX: 1,
+          duration: 0.85,
+          ease: "expo.out",
           force3D: true,
         },
-        "<+0.2",
+      );
+
+      tl.fromTo(
+        headerRef.current,
+        { y: 60, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.85,
+          ease: "power3.out",
+          force3D: true,
+        },
+        "<+0.1",
       );
     },
-    { dependencies: [isLoaded], scope: contextRef },
+    { dependencies: [isLoaded], scope: scopeRef },
   );
 
   return (
-    <div>
-      <div ref={contextRef} className="will-change-transform">
-        <div style={{ clipPath: "polygon(0 0, 100% 0%, 100% 100%, 0% 100%)" }}>
+    <div ref={scopeRef}>
+      <div>
+        <div className="overflow-hidden">
           <div
             ref={headerRef}
+            style={{ opacity: 0 }}
             className={
               withScrollTrigger
                 ? ""
-                : "flex flex-col justify-center header-gap pt-20 md:pt-24 lg:pt-28 text-balance"
+                : "flex flex-col justify-center header-gap pt-20 md:pt-24 lg:pt-28 text-balance will-change-transform"
             }
           >
             <p
@@ -73,12 +79,16 @@ const AnimatedHeaderSection = ({
             </div>
           </div>
         </div>
-        <div className={`relative text-black border-t-2 ${textColor}`} />
+        <div
+          ref={borderRef}
+          style={{ transform: "scaleX(0)", transformOrigin: "left center" }}
+          className={`relative text-black border-t-2 will-change-transform ${textColor}`}
+        />
       </div>
 
       <div className="relative w-full section-px">
         <div className="desc-py text-balance flex-wrap overflow-hidden font-light uppercase value-text-responsive text-end">
-          <AnimateText text={text} />
+          <AnimateText text={text} withScrollTrigger={withScrollTrigger} />
         </div>
       </div>
     </div>

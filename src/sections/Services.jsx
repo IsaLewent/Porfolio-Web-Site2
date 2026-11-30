@@ -17,7 +17,9 @@ const Services = () => {
   const sectionRef = useRef(null);
   const servicesRefs = useRef([]);
   const contextRef = useRef(null);
-  const headerRef = useRef(null);
+  const headerBorderRef = useRef(null);
+  const subtitleRef = useRef(null);
+  const mainTitleRef = useRef(null);
   const containerRef = useRef(null);
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
@@ -26,189 +28,235 @@ const Services = () => {
       let isCancelled = false;
       const splits = [];
 
-      const tL = gsap.timeline({
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top 88%",
-          once: true,
-        },
+      gsap.set(headerBorderRef.current, {
+        scaleX: 0,
+        transformOrigin: "left center",
       });
 
-      tL.from(contextRef.current, {
-        x: "100vw",
-        duration: 0.85,
-        ease: "circ.out",
-        force3D: true,
-      });
+      const setupAnimations = contextSafe(() => {
+        if (isCancelled || !sectionRef.current) return;
 
-      tL.from(
-        headerRef.current,
-        {
-          duration: 0.85,
-          x: "40vw",
-          ease: "power3.out",
-          opacity: 0,
-          force3D: true,
-        },
-        "<+0.1",
-      );
-
-      const setupSplitAnimations = contextSafe(() => {
-        if (isCancelled || !containerRef.current) return;
-
-        const msgTargets =
-          containerRef.current.querySelectorAll(".first-message");
-        if (msgTargets.length) {
-          const msgSplit = new SplitText(msgTargets, {
-            type: "lines, words",
-            linesClass: "split-line",
+        // 1. Bölüm Ana Başlığı: Alt cümle kelime kelime, "Service" başlığı HARF HARF
+        if (subtitleRef.current && mainTitleRef.current) {
+          const subSplit = new SplitText(subtitleRef.current, {
+            type: "words",
           });
-          splits.push(msgSplit);
-
-          gsap.set(msgSplit.words, {
-            yPercent: 100,
-            opacity: 0,
-            force3D: true,
+          const mainTitleSplit = new SplitText(mainTitleRef.current, {
+            type: "chars",
           });
+          splits.push(subSplit, mainTitleSplit);
 
-          const tl = gsap.timeline({
+          gsap.set(subSplit.words, { y: 24, opacity: 0, force3D: true });
+          gsap.set(mainTitleSplit.chars, { y: 60, opacity: 0, force3D: true });
+
+          const headerTl = gsap.timeline({
             scrollTrigger: {
-              trigger: containerRef.current,
-              start: "top 80%",
+              trigger: contextRef.current,
+              start: "top 82%",
               once: true,
             },
-            onComplete: () => msgSplit.revert(),
-          });
-
-          tl.to(msgSplit.words, {
-            yPercent: 0,
-            delay: 0.2,
-            opacity: 1,
-            ease: "circ.out",
-            duration: 0.6,
-            force3D: true,
-            stagger: {
-              each: 0.04,
-              from: "start",
+            onComplete: () => {
+              subSplit.revert();
+              mainTitleSplit.revert();
             },
           });
+
+          headerTl
+            .to(headerBorderRef.current, {
+              scaleX: 1,
+              duration: 0.75,
+              ease: "expo.out",
+              force3D: true,
+            })
+            .to(
+              subSplit.words,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.5,
+                stagger: 0.04,
+                ease: "power2.out",
+                force3D: true,
+              },
+              "-=0.55",
+            )
+            .to(
+              mainTitleSplit.chars,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.6,
+                stagger: 0.03,
+                ease: "back.out(1.5)",
+                force3D: true,
+              },
+              "-=0.4",
+            );
         }
 
+        // 2. Bölüm Açıklama Cümlesi: KELİME KELİME
+        if (containerRef.current) {
+          const msgTargets =
+            containerRef.current.querySelectorAll(".first-message");
+          if (msgTargets.length) {
+            const msgSplit = new SplitText(msgTargets, {
+              type: "lines, words",
+              linesClass: "split-line overflow-hidden",
+            });
+            splits.push(msgSplit);
+
+            gsap.set(msgSplit.words, {
+              yPercent: 105,
+              opacity: 0,
+              force3D: true,
+            });
+
+            const descTl = gsap.timeline({
+              scrollTrigger: {
+                trigger: containerRef.current,
+                start: "top 82%",
+                once: true,
+              },
+              onComplete: () => msgSplit.revert(),
+            });
+
+            descTl.to(msgSplit.words, {
+              yPercent: 0,
+              opacity: 1,
+              ease: "power3.out",
+              duration: 0.6,
+              force3D: true,
+              stagger: {
+                each: 0.035,
+                from: "start",
+              },
+            });
+          }
+        }
+
+        // 3. 3 Ana Servis Bölümü: Trigger doğrudan her bölümün kendisine (el) bağlı!
+        // Her bölüme gelindiğinde o bölümün içindeki başlıklar HARF HARF, uzun paragraflar KELİME KELİME oynar.
         servicesRefs.current.forEach((el) => {
           if (!el) return;
-
           const q = gsap.utils.selector(el);
 
+          const border = q(".services-border");
           const titleSplit = new SplitText(q(".services-title"), {
             type: "chars",
           });
           const descSplit = new SplitText(q(".services-description"), {
             type: "words",
           });
-          const numSplit = new SplitText(q(".services-number"), {
-            type: "chars",
-          });
-          const numTitleSplit = new SplitText(q(".services-number-title"), {
-            type: "chars",
-          });
-          splits.push(titleSplit, descSplit, numSplit, numTitleSplit);
+          const numSplits = q(".services-number").map(
+            (n) => new SplitText(n, { type: "chars" }),
+          );
+          const itemTitleSplits = q(".services-number-title").map(
+            (t) => new SplitText(t, { type: "chars" }),
+          );
 
-          const border = q(".services-border");
+          splits.push(
+            titleSplit,
+            descSplit,
+            ...numSplits,
+            ...itemTitleSplits,
+          );
 
-          gsap.set(
-            [
-              titleSplit.chars,
-              descSplit.words,
-              numSplit.chars,
-              numTitleSplit.chars,
-            ],
-            {
-              opacity: 0,
-              force3D: true,
-            },
+          gsap.set(border, { scaleX: 0, transformOrigin: "left center" });
+          gsap.set(titleSplit.chars, { y: 45, opacity: 0, force3D: true });
+          gsap.set(descSplit.words, { y: 20, opacity: 0, force3D: true });
+          numSplits.forEach((s) =>
+            gsap.set(s.chars, { x: -24, opacity: 0, force3D: true }),
+          );
+          itemTitleSplits.forEach((s) =>
+            gsap.set(s.chars, { y: 24, opacity: 0, force3D: true }),
           );
 
           const tlServices = gsap.timeline({
             scrollTrigger: {
               trigger: el,
-              start: "top 75%",
+              start: "top 76%",
               once: true,
             },
             onComplete: () => {
               titleSplit.revert();
               descSplit.revert();
-              numSplit.revert();
-              numTitleSplit.revert();
+              numSplits.forEach((s) => s.revert());
+              itemTitleSplits.forEach((s) => s.revert());
             },
           });
 
+          // 3.1 Bölüm üst çizgisi
           tlServices
-            .fromTo(
-              border,
-              { clipPath: "polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)" },
-              {
-                clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
-                duration: 0.8,
-                ease: "power2.inOut",
-              },
-              "-=0.2",
-            )
-            .fromTo(
+            .to(border, {
+              scaleX: 1,
+              duration: 0.65,
+              ease: "expo.out",
+              force3D: true,
+            })
+            // 3.2 Bölüm Başlığı (HARF HARF)
+            .to(
               titleSplit.chars,
-              { y: 50, opacity: 0 },
               {
                 y: 0,
                 opacity: 1,
-                duration: 0.6,
+                duration: 0.55,
                 stagger: 0.02,
                 ease: "back.out(1.5)",
                 force3D: true,
               },
               "-=0.4",
             )
-            .fromTo(
+            // 3.3 Uzun Açıklama Paragrafı (KELİME KELİME)
+            .to(
               descSplit.words,
-              { y: 20, opacity: 0 },
               {
                 y: 0,
                 opacity: 1,
                 duration: 0.5,
-                stagger: 0.01,
+                stagger: 0.012,
                 ease: "power2.out",
                 force3D: true,
               },
-              "-=0.4",
-            )
-            .fromTo(
-              numSplit.chars,
-              { x: -30, opacity: 0 },
-              {
-                x: 0,
-                opacity: 1,
-                duration: 0.5,
-                stagger: 0.03,
-                ease: "power3.out",
-                force3D: true,
-              },
-              "-=0.4",
-            )
-            .fromTo(
-              numTitleSplit.chars,
-              { x: 30, opacity: 0 },
-              {
-                x: 0,
-                opacity: 1,
-                duration: 0.5,
-                stagger: 0.01,
-                ease: "power3.out",
-                force3D: true,
-              },
-              "-=0.4",
+              "-=0.35",
             );
+
+          // 3.4 Alt Başlık Maddeleri (01, 02, 03 — aynı bölüm trigger'ı içinde sırayla HARF HARF)
+          itemTitleSplits.forEach((itemSplit, idx) => {
+            const numSplit = numSplits[idx];
+            const pos = idx === 0 ? "-=0.25" : "-=0.32";
+
+            if (numSplit) {
+              tlServices.to(
+                numSplit.chars,
+                {
+                  x: 0,
+                  opacity: 1,
+                  duration: 0.4,
+                  stagger: 0.03,
+                  ease: "power3.out",
+                  force3D: true,
+                },
+                pos,
+              );
+            }
+
+            tlServices.to(
+              itemSplit.chars,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.45,
+                stagger: 0.015,
+                ease: "power3.out",
+                force3D: true,
+              },
+              "<+0.05",
+            );
+          });
         });
       });
 
-      document.fonts.ready.then(setupSplitAnimations);
+      document.fonts.ready.then(setupAnimations);
 
       return () => {
         isCancelled = true;
@@ -225,25 +273,31 @@ const Services = () => {
       className="min-h-screen bg-black rounded-t-2xl md:rounded-t-4xl z-50 overflow-hidden pb-4 md:pb-8 lg:pb-10"
     >
       <div>
-        <div ref={contextRef} className="will-change-transform">
-          <div style={{ clipPath: "polygon(0 0, 100% 0%, 100% 100%, 0% 100%)" }}>
-            <div
-              ref={headerRef}
-              className="flex flex-col justify-center items-start header-gap header-pt"
-            >
-              <p className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-white">
+        <div ref={contextRef}>
+          <div className="overflow-hidden">
+            <div className="flex flex-col justify-center items-start header-gap header-pt">
+              <p
+                ref={subtitleRef}
+                className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-white"
+              >
                 {isMobile
                   ? "behind the scene i beyond the screen"
                   : "Behind the scene , i beyond the screen"}
               </p>
-              <div className="section-px header-mb">
-                <h1 className="flex flex-col flex-wrap text-white uppercase banner-text-responsive md:block">
+              <div className="section-px header-mb overflow-hidden">
+                <h1
+                  ref={mainTitleRef}
+                  className="block text-white uppercase banner-text-responsive"
+                >
                   Service
                 </h1>
               </div>
             </div>
           </div>
-          <div className="relative border-t-2 text-white border-white" />
+          <div
+            ref={headerBorderRef}
+            className="relative border-t-2 text-white border-white will-change-transform"
+          />
         </div>
 
         <div className="text-white relative w-full section-px">
@@ -272,13 +326,10 @@ const Services = () => {
           id={`serviceSection-${index}`}
           className="text-white bg-black"
         >
-          <div
-            className="services-border border-t-2 border-white w-full"
-            style={{ clipPath: "polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)" }}
-          />
+          <div className="services-border border-t-2 border-white w-full will-change-transform" />
           <div className="flex items-center justify-between section-px py-8 md:py-10 lg:py-12 gap-4 font-light">
-            <div className="flex flex-col gap-4 md:gap-5 lg:gap-6">
-              <h2 className="services-title text-2xl md:text-3xl lg:text-4xl opacity-100">
+            <div className="flex flex-col gap-4 md:gap-5 lg:gap-6 w-full">
+              <h2 className="services-title text-2xl md:text-3xl lg:text-4xl overflow-hidden">
                 {service.title}
               </h2>
               <p className="services-description text-sm md:text-lg lg:text-xl leading-relaxed tracking-wider lg:tracking-widest text-white/75 text-pretty">
@@ -286,7 +337,10 @@ const Services = () => {
               </p>
               <div className="flex flex-col gap-2 md:gap-3 lg:gap-4 text-white/85 pt-1">
                 {service.items.map((item, itemIndex) => (
-                  <div key={`item-${index}-${itemIndex}`}>
+                  <div
+                    key={`item-${index}-${itemIndex}`}
+                    className="service-item-row overflow-hidden"
+                  >
                     <h3 className="flex items-baseline">
                       <span className="services-number mr-5 md:mr-8 lg:mr-12 text-lg md:text-xl lg:text-2xl text-white/40 shrink-0">
                         0{itemIndex + 1}

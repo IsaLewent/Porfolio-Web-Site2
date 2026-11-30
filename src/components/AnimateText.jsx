@@ -26,18 +26,19 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
 
       msgSplit = new SplitText(targets, {
         type: "lines, words",
-        linesClass: "split-line",
+        linesClass: "split-line overflow-hidden",
       });
 
-      gsap.set(msgSplit.words, { yPercent: 100, opacity: 0, force3D: true });
+      gsap.set(msgSplit.words, { yPercent: 110, opacity: 0, force3D: true });
 
       tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: withScrollTrigger ? "top center" : "top 90%",
-          end: "bottom center",
-          once: true,
-        },
+        scrollTrigger: withScrollTrigger
+          ? {
+              trigger: containerRef.current,
+              start: "top 85%",
+              once: true,
+            }
+          : undefined,
         onComplete: () => {
           if (msgSplit) {
             msgSplit.revert();
@@ -48,13 +49,13 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
 
       tl.to(msgSplit.words, {
         yPercent: 0,
-        delay: withScrollTrigger ? 0.1 : 0.2,
+        delay: withScrollTrigger ? 0.1 : 0.55,
         opacity: 1,
-        ease: "circ.out",
-        duration: 0.6,
+        ease: "power3.out",
+        duration: 0.65,
         force3D: true,
         stagger: {
-          each: 0.04,
+          each: 0.035,
           from: "start",
         },
       });

@@ -1,10 +1,10 @@
-import { useContext, useRef } from "react";
+import { useRef } from "react";
 import Marquee from "../components/Marquee";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { LoadingContext } from "../components/LoadingContext";
 import { useGSAP } from "@gsap/react";
+import { useMediaQuery } from "react-responsive";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -30,47 +30,42 @@ const items2 = [
 const ContactSummary = () => {
   const containerRef = useRef(null);
   const paragraphRef = useRef(null);
-  const { isLoaded } = useContext(LoadingContext);
+  const isMobile = useMediaQuery({ maxWidth: 768 });
 
   useGSAP(
     (_, contextSafe) => {
-      if (!isLoaded) return;
+      if (!containerRef.current || !paragraphRef.current) return;
 
       let isCancelled = false;
       let split = null;
 
-      const setup = contextSafe(() => {
-        if (isCancelled || !containerRef.current || !paragraphRef.current) {
-          return;
-        }
-
-        ScrollTrigger.create({
+      // Create the pinned ScrollTrigger synchronously in DOM mount order so #Contact below
+      // gets exact scroll offsets immediately without needing a layout-thrashing refresh during Hero intro!
+      const tl = gsap.timeline({
+        scrollTrigger: {
           trigger: containerRef.current,
           start: "center center",
-          end: "+=800",
+          end: isMobile ? "+=420" : "+=650",
           pin: true,
           pinSpacing: true,
-        });
+          scrub: 0.7,
+        },
+      });
 
-        split = new SplitText(paragraphRef.current, { type: "chars" });
+      const setup = contextSafe(() => {
+        if (isCancelled || !paragraphRef.current) return;
 
-        gsap.from(split.chars, {
-          y: 100,
+        split = new SplitText(paragraphRef.current, { type: "words, chars" });
+
+        tl.from(split.chars, {
+          y: 70,
           opacity: 0,
-          rotate: 5,
+          rotate: 4,
           duration: 0.6,
           stagger: 0.02,
           ease: "power2.out",
           force3D: true,
-          scrollTrigger: {
-            trigger: paragraphRef.current,
-            start: "top center",
-            end: "bottom center",
-            scrub: 1,
-          },
-        });
-
-        ScrollTrigger.refresh();
+        }).to({}, { duration: 0.2 });
       });
 
       document.fonts.ready.then(setup);
@@ -83,7 +78,7 @@ const ContactSummary = () => {
       };
     },
     {
-      dependencies: [isLoaded],
+      dependencies: [isMobile],
       scope: containerRef,
     },
   );

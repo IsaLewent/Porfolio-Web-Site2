@@ -11,7 +11,6 @@ gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const Works = () => {
   const isMobile = useMediaQuery({ maxWidth: "768px" });
-  // Only use cursor-floating hover mode on desktop screens that actually have a fine pointer/mouse
   const isDesktopHoverMode = useMediaQuery({
     query: "(min-width: 1024px) and (hover: hover) and (pointer: fine)",
   });
@@ -30,14 +29,16 @@ const Works = () => {
   const [currentIndex, setCurrentIndex] = useState(null);
   const previewRef = useRef(null);
   const contextRef = useRef(null);
-  const headerRef = useRef(null);
+  const headerBorderRef = useRef(null);
+  const subtitleRef = useRef(null);
+  const mainTitleRef = useRef(null);
   const containerRef = useRef(null);
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
   useGSAP(
     (_, contextSafe) => {
       let isCancelled = false;
-      let msgSplit = null;
+      const splits = [];
 
       if (previewRef.current) {
         gsap.set(previewRef.current, {
@@ -57,96 +58,235 @@ const Works = () => {
         });
       }
 
-      gsap.from(".project-item", {
-        y: 80,
-        opacity: 0,
-        delay: 0.1,
-        stagger: 0.15,
-        ease: "back.out",
-        force3D: true,
-        scrollTrigger: {
-          trigger: ".projects-list",
-          start: "top 82%",
+      gsap.set(headerBorderRef.current, {
+        scaleX: 0,
+        transformOrigin: "left center",
+      });
+
+      const setupAnimations = contextSafe(() => {
+        if (isCancelled || !sectionRef.current) return;
+
+        // 1. Works Bölüm Başlığı: Alt cümle KELİME KELİME, "Works" ana başlığı HARF HARF
+        if (subtitleRef.current && mainTitleRef.current) {
+          const subSplit = new SplitText(subtitleRef.current, {
+            type: "words",
+          });
+          const mainTitleSplit = new SplitText(mainTitleRef.current, {
+            type: "chars",
+          });
+          splits.push(subSplit, mainTitleSplit);
+
+          gsap.set(subSplit.words, { y: 24, opacity: 0, force3D: true });
+          gsap.set(mainTitleSplit.chars, { y: 60, opacity: 0, force3D: true });
+
+          const headerTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: contextRef.current,
+              start: "top 82%",
+              once: true,
+            },
+            onComplete: () => {
+              subSplit.revert();
+              mainTitleSplit.revert();
+            },
+          });
+
+          headerTl
+            .to(headerBorderRef.current, {
+              scaleX: 1,
+              duration: 0.75,
+              ease: "expo.out",
+              force3D: true,
+            })
+            .to(
+              subSplit.words,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.5,
+                stagger: 0.04,
+                ease: "power2.out",
+                force3D: true,
+              },
+              "-=0.55",
+            )
+            .to(
+              mainTitleSplit.chars,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.6,
+                stagger: 0.03,
+                ease: "back.out(1.5)",
+                force3D: true,
+              },
+              "-=0.4",
+            );
+        }
+
+        // 2. Works Açıklama Cümlesi: KELİME KELİME
+        if (containerRef.current) {
+          const targets =
+            containerRef.current.querySelectorAll(".first-message");
+          if (targets.length) {
+            const msgSplit = new SplitText(targets, {
+              type: "lines, words",
+              linesClass: "split-line overflow-hidden",
+            });
+            splits.push(msgSplit);
+
+            gsap.set(msgSplit.words, {
+              yPercent: 105,
+              opacity: 0,
+              force3D: true,
+            });
+
+            const tL = gsap.timeline({
+              scrollTrigger: {
+                trigger: containerRef.current,
+                start: "top 82%",
+                once: true,
+              },
+              onComplete: () => msgSplit.revert(),
+            });
+
+            tL.to(msgSplit.words, {
+              yPercent: 0,
+              opacity: 1,
+              ease: "power3.out",
+              duration: 0.6,
+              force3D: true,
+              stagger: {
+                each: 0.035,
+                from: "start",
+              },
+            });
+          }
+        }
+
+        // 3. Proje Kartları (Beğenilen kaydırdıkça tek tek gelen ScrollTrigger.batch korundu):
+        // Proje başlıkları (h2) HARF HARF, açıklama cümleleri (varsa) KELİME KELİME!
+        const q = gsap.utils.selector(sectionRef);
+        const items = q(".project-item");
+        const itemDataMap = new Map();
+
+        items.forEach((item) => {
+          const line = item.querySelector(".project-divider");
+          const titleEl = item.querySelector(".project-title");
+          const descEl = item.querySelector(".project-desc");
+          const extras = item.querySelectorAll(".project-extra");
+
+          const titleSplit = titleEl
+            ? new SplitText(titleEl, { type: "chars" })
+            : null;
+          const descSplit =
+            descEl && getComputedStyle(descEl).display !== "none"
+              ? new SplitText(descEl, { type: "words" })
+              : null;
+
+          if (titleSplit) splits.push(titleSplit);
+          if (descSplit) splits.push(descSplit);
+
+          if (line) {
+            gsap.set(line, { scaleX: 0, transformOrigin: "left center" });
+          }
+          if (titleSplit) {
+            gsap.set(titleSplit.chars, { y: 36, opacity: 0, force3D: true });
+          }
+          if (descSplit) {
+            gsap.set(descSplit.words, { y: 18, opacity: 0, force3D: true });
+          }
+          if (extras.length) {
+            gsap.set(extras, { y: 24, opacity: 0, force3D: true });
+          }
+
+          itemDataMap.set(item, {
+            line,
+            titleSplit,
+            descSplit,
+            extras,
+          });
+        });
+
+        ScrollTrigger.batch(items, {
+          start: "top 85%",
           once: true,
-        },
-      });
+          onEnter: (batch) => {
+            batch.forEach((item, idx) => {
+              const data = itemDataMap.get(item);
+              if (!data) return;
 
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top 88%",
-          once: true,
-        },
-      });
+              const itemTl = gsap.timeline({
+                delay: idx * 0.16,
+                onComplete: () => {
+                  if (data.titleSplit) data.titleSplit.revert();
+                  if (data.descSplit) data.descSplit.revert();
+                },
+              });
 
-      tl.from(contextRef.current, {
-        x: "100vw",
-        duration: 0.85,
-        ease: "circ.out",
-        force3D: true,
-      });
+              if (data.line) {
+                itemTl.to(data.line, {
+                  scaleX: 1,
+                  duration: 0.6,
+                  ease: "expo.out",
+                  force3D: true,
+                });
+              }
 
-      tl.from(
-        headerRef.current,
-        {
-          duration: 0.85,
-          x: 250,
-          ease: "power2.out",
-          opacity: 0,
-          force3D: true,
-        },
-        "<+0.1",
-      );
+              if (data.titleSplit) {
+                itemTl.to(
+                  data.titleSplit.chars,
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.5,
+                    stagger: 0.018,
+                    ease: "back.out(1.4)",
+                    force3D: true,
+                  },
+                  data.line ? "-=0.42" : 0,
+                );
+              }
 
-      const setupSplit = contextSafe(() => {
-        if (isCancelled || !containerRef.current) return;
-        const targets = containerRef.current.querySelectorAll(".first-message");
-        if (!targets.length) return;
+              if (data.descSplit) {
+                itemTl.to(
+                  data.descSplit.words,
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.45,
+                    stagger: 0.012,
+                    ease: "power2.out",
+                    force3D: true,
+                  },
+                  "-=0.35",
+                );
+              }
 
-        msgSplit = new SplitText(targets, {
-          type: "lines, words",
-          linesClass: "split-line",
-        });
-
-        gsap.set(msgSplit.words, {
-          yPercent: 100,
-          opacity: 0,
-          force3D: true,
-        });
-
-        const tL = gsap.timeline({
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start: "top 85%",
-            once: true,
-          },
-          onComplete: () => {
-            if (msgSplit) {
-              msgSplit.revert();
-              msgSplit = null;
-            }
-          },
-        });
-
-        tL.to(msgSplit.words, {
-          yPercent: 0,
-          delay: 0.2,
-          opacity: 1,
-          ease: "circ.out",
-          duration: 0.6,
-          force3D: true,
-          stagger: {
-            each: 0.04,
-            from: "start",
+              if (data.extras.length) {
+                itemTl.to(
+                  data.extras,
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.55,
+                    stagger: 0.08,
+                    ease: "power3.out",
+                    force3D: true,
+                  },
+                  "-=0.35",
+                );
+              }
+            });
           },
         });
       });
 
-      document.fonts.ready.then(setupSplit);
+      document.fonts.ready.then(setupAnimations);
 
       return () => {
         isCancelled = true;
-        if (msgSplit) msgSplit.revert();
+        splits.forEach((s) => s.revert());
       };
     },
     { scope: sectionRef, dependencies: [isMobile, isDesktopHoverMode] },
@@ -224,21 +364,29 @@ const Works = () => {
       className="flex flex-col min-h-[80vh] pb-12 md:pb-20 lg:pb-24 overflow-x-clip"
     >
       <div>
-        <div ref={contextRef} className="will-change-transform">
-          <div
-            ref={headerRef}
-            className="flex flex-col justify-center items-start header-gap header-pt"
-          >
-            <p className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-black">
-              Logic meets Aesthetics, Seamlessly
-            </p>
-            <div className="section-px header-mb">
-              <h1 className="flex flex-col flex-wrap text-black uppercase banner-text-responsive md:block">
-                Works
-              </h1>
+        <div ref={contextRef}>
+          <div className="overflow-hidden">
+            <div className="flex flex-col justify-center items-start header-gap header-pt">
+              <p
+                ref={subtitleRef}
+                className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-black"
+              >
+                Logic meets Aesthetics, Seamlessly
+              </p>
+              <div className="section-px header-mb overflow-hidden">
+                <h1
+                  ref={mainTitleRef}
+                  className="block text-black uppercase banner-text-responsive"
+                >
+                  Works
+                </h1>
+              </div>
             </div>
           </div>
-          <div className="text-black border-t-2" />
+          <div
+            ref={headerBorderRef}
+            className="text-black border-t-2 will-change-transform"
+          />
         </div>
 
         <div className="relative w-full section-px">
@@ -292,17 +440,19 @@ const Works = () => {
                   className="absolute inset-0 block duration-200 bg-black -z-10 clip-path"
                 />
 
-                <div className="text-[32px] leading-snug flex justify-between items-center gap-3 section-px group-hover:text-white group-hover:pl-16 group-hover:pr-14 duration-500 transition-all">
-                  <h2>{project.name}</h2>
-                  <Icon
-                    icon="jam:arrow-square-up-right-f"
-                    className="size-8 shrink-0"
-                  />
+                <div className="text-[32px] leading-snug flex justify-between items-center gap-3 section-px group-hover:text-white group-hover:pl-16 group-hover:pr-14 duration-500 transition-all overflow-hidden">
+                  <h2 className="project-title">{project.name}</h2>
+                  <span className="project-extra shrink-0 will-change-transform">
+                    <Icon
+                      icon="jam:arrow-square-up-right-f"
+                      className="size-8"
+                    />
+                  </span>
                 </div>
 
-                <div className="w-full h-0.5 bg-black/80 my-2" />
+                <div className="project-divider w-full h-0.5 bg-black/80 my-2 will-change-transform" />
 
-                <div className="flex flex-wrap justify-start section-px py-1 gap-x-5 gap-y-1 text-sm leading-relaxed uppercase transition-all duration-500 group-hover:px-16">
+                <div className="project-extra flex flex-wrap justify-start section-px py-1 gap-x-5 gap-y-1 text-sm leading-relaxed uppercase transition-all duration-500 group-hover:px-16 will-change-transform">
                   {project.frameworks.map((framework) => (
                     <p
                       key={framework.id}
@@ -316,28 +466,30 @@ const Works = () => {
             ) : (
               /* Mobile (<640px) stacked card & Tablet / Touch (>=640px) 2-column editorial split showcase */
               <div className="flex flex-col">
-                <div className="w-full h-0.5 bg-black/80" />
+                <div className="project-divider w-full h-0.5 bg-black/80 will-change-transform" />
                 <div className="section-px py-6 md:py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 md:gap-8">
                   <div className="flex flex-col justify-between flex-1 min-w-0 gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <h2 className="text-[20px] sm:text-[26px] md:text-[30px] leading-snug font-light">
+                    <div className="flex items-start justify-between gap-3 overflow-hidden">
+                      <h2 className="project-title text-[20px] sm:text-[26px] md:text-[30px] leading-snug font-light">
                         {project.name}
                       </h2>
-                      <Icon
-                        icon="jam:arrow-square-up-right-f"
-                        className={`size-6 sm:size-7 shrink-0 mt-1 transition-transform duration-300 ${
-                          project.disabled
-                            ? "opacity-35"
-                            : "group-active:translate-x-0.5 group-active:-translate-y-0.5"
-                        }`}
-                      />
+                      <span className="project-extra shrink-0 mt-1 will-change-transform">
+                        <Icon
+                          icon="jam:arrow-square-up-right-f"
+                          className={`size-6 sm:size-7 transition-transform duration-300 ${
+                            project.disabled
+                              ? "opacity-35"
+                              : "group-active:translate-x-0.5 group-active:-translate-y-0.5"
+                          }`}
+                        />
+                      </span>
                     </div>
 
-                    <p className="hidden sm:line-clamp-3 text-sm md:text-base text-black/70 leading-relaxed font-light">
+                    <p className="project-desc hidden sm:line-clamp-3 max-h-[4.8em] overflow-hidden text-sm md:text-base text-black/70 leading-relaxed font-light">
                       {project.description}
                     </p>
 
-                    <div className="flex flex-wrap justify-start gap-x-4 gap-y-1 text-xs md:text-sm leading-relaxed uppercase text-black/85">
+                    <div className="project-extra flex flex-wrap justify-start gap-x-4 gap-y-1 text-xs md:text-sm leading-relaxed uppercase text-black/85 will-change-transform">
                       {project.frameworks.map((framework) => (
                         <p key={framework.id} className="whitespace-nowrap">
                           {framework.name}
@@ -347,7 +499,7 @@ const Works = () => {
                   </div>
 
                   {/* Always-visible 16:9 project artwork on Phones (full width) & Tablets (editorial side card) */}
-                  <div className="w-full sm:w-[270px] md:w-[340px] lg:w-[400px] shrink-0">
+                  <div className="project-extra w-full sm:w-[270px] md:w-[340px] lg:w-[400px] shrink-0 will-change-transform">
                     <div className="w-full aspect-video overflow-hidden rounded-xl border border-black/15 shadow-sm bg-black/5">
                       <img
                         src={project.image}

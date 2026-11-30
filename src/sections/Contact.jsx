@@ -21,6 +21,7 @@ const marqueeItems = [
 const Contact = () => {
   const sectionRef = useRef(null);
   const contextRef = useRef(null);
+  const headerBorderRef = useRef(null);
   const headerRef = useRef(null);
   const containerRef = useRef(null);
   const borderRef = useRef(null);
@@ -40,33 +41,77 @@ const Contact = () => {
       let isCancelled = false;
       let msgSplit = null;
 
+      // 1. Section Header
+      gsap.set(headerBorderRef.current, {
+        scaleX: 0,
+        transformOrigin: "left center",
+      });
+      gsap.set(headerRef.current, { y: 50, opacity: 0 });
+
       const tL = gsap.timeline({
         scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top 88%",
+          trigger: contextRef.current,
+          start: "top 82%",
           once: true,
         },
       });
 
-      tL.from(contextRef.current, {
-        x: "100vw",
-        duration: 0.85,
-        ease: "circ.out",
+      tL.to(headerBorderRef.current, {
+        scaleX: 1,
+        duration: 0.75,
+        ease: "expo.out",
         force3D: true,
-      });
-
-      tL.from(
+      }).to(
         headerRef.current,
         {
-          duration: 0.85,
-          x: 250,
-          ease: "power2.out",
-          opacity: 0,
+          y: 0,
+          opacity: 1,
+          duration: 0.75,
+          ease: "power3.out",
           force3D: true,
         },
-        "<+0.1",
+        "-=0.55",
       );
 
+      // 2. Second divider border
+      gsap.fromTo(
+        borderRef.current,
+        { scaleX: 0, transformOrigin: "left center" },
+        {
+          scaleX: 1,
+          duration: 0.85,
+          ease: "expo.out",
+          force3D: true,
+          scrollTrigger: {
+            trigger: borderRef.current,
+            start: "top 88%",
+            once: true,
+          },
+        },
+      );
+
+      // 3. Contact rows (E-mail -> Phone -> Social Media) reveal sequentially as you scroll
+      const q = gsap.utils.selector(sectionRef);
+      const socialRows = q(".social-link");
+      gsap.set(socialRows, { y: 40, opacity: 0, force3D: true });
+
+      ScrollTrigger.batch(socialRows, {
+        start: "top 88%",
+        once: true,
+        onEnter: (batch) => {
+          gsap.to(batch, {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.16,
+            ease: "power3.out",
+            force3D: true,
+            overwrite: true,
+          });
+        },
+      });
+
+      // 4. Description SplitText
       const setupSplit = contextSafe(() => {
         if (isCancelled || !containerRef.current) return;
         const targets = containerRef.current.querySelectorAll(".first-message");
@@ -74,16 +119,19 @@ const Contact = () => {
 
         msgSplit = new SplitText(targets, {
           type: "lines, words",
-          linesClass: "split-line",
+          linesClass: "split-line overflow-hidden",
         });
 
-        gsap.set(msgSplit.words, { yPercent: 100, opacity: 0, force3D: true });
+        gsap.set(msgSplit.words, {
+          yPercent: 105,
+          opacity: 0,
+          force3D: true,
+        });
 
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: containerRef.current,
-            start: "top 80%",
-            end: "bottom center",
+            start: "top 82%",
             once: true,
           },
           onComplete: () => {
@@ -96,53 +144,18 @@ const Contact = () => {
 
         tl.to(msgSplit.words, {
           yPercent: 0,
-          delay: 0.25,
           opacity: 1,
-          ease: "circ.out",
+          ease: "power3.out",
           duration: 0.6,
           force3D: true,
           stagger: {
-            each: 0.04,
+            each: 0.035,
             from: "start",
           },
         });
       });
 
       document.fonts.ready.then(setupSplit);
-
-      gsap.from(".social-link", {
-        y: 100,
-        opacity: 0,
-        ease: "back.inOut",
-        stagger: 0.2,
-        duration: 0.9,
-        force3D: true,
-        scrollTrigger: {
-          trigger: ".social-link",
-          start: "top 80%",
-          once: true,
-        },
-      });
-
-      gsap.fromTo(
-        borderRef.current,
-        {
-          opacity: 0,
-          clipPath: "polygon(100% 0%, 100% 0%, 100% 100%, 100% 100%)",
-        },
-        {
-          opacity: 1,
-          duration: 1,
-          delay: 0.1,
-          ease: "circ.inOut",
-          clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start: "top 80%",
-            once: true,
-          },
-        },
-      );
 
       return () => {
         isCancelled = true;
@@ -159,11 +172,11 @@ const Contact = () => {
       className="flex flex-col bg-black justify-center overflow-hidden"
     >
       <div className="First-Section">
-        <div ref={contextRef} className="will-change-transform">
-          <div style={{ clipPath: "polygon(0 0, 100% 0%, 100% 100%, 0% 100%)" }}>
+        <div ref={contextRef}>
+          <div className="overflow-hidden">
             <div
               ref={headerRef}
-              className="flex flex-col justify-center text-center header-gap header-pt text-balance"
+              className="flex flex-col justify-center text-center header-gap header-pt text-balance will-change-transform"
             >
               <p className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-white">
                 You Dream it , I Code it
@@ -175,7 +188,10 @@ const Contact = () => {
               </div>
             </div>
           </div>
-          <div className="relative border-t-2 text-white" />
+          <div
+            ref={headerBorderRef}
+            className="relative border-t-2 text-white will-change-transform"
+          />
         </div>
 
         <div className="text-white text-center">
@@ -191,27 +207,30 @@ const Contact = () => {
               ))}
             </div>
           </div>
-          <div ref={borderRef} className="relative border-t-2 text-white w-full" />
+          <div
+            ref={borderRef}
+            className="relative border-t-2 text-white w-full will-change-transform"
+          />
         </div>
       </div>
 
       <div className="flex flex-col mt-10 md:mt-14 lg:mt-20 font-light text-white uppercase text-[22px] md:text-[26px] lg:text-[32px] leading-none mb-6 md:mb-8 Second-Section">
         <div className="flex flex-col w-full gap-8 md:gap-10 lg:gap-12 section-px">
-          <div className="social-link">
+          <div className="social-link will-change-transform">
             <h2>E-mail</h2>
             <div className="w-full h-px my-2.5 bg-white/30" />
             <p className="text-base min-[400px]:text-lg sm:text-xl tracking-wider sm:tracking-widest lowercase md:text-2xl lg:text-3xl break-all sm:break-normal">
               isalevent1242@gmail.com
             </p>
           </div>
-          <div className="social-link">
+          <div className="social-link will-change-transform">
             <h2>Phone</h2>
             <div className="w-full h-px my-2.5 bg-white/30" />
             <p className="text-lg sm:text-xl lowercase md:text-2xl lg:text-3xl">
               +905332953823
             </p>
           </div>
-          <div className="social-link">
+          <div className="social-link will-change-transform">
             <h2>Social Media</h2>
             <div className="w-full h-px my-2.5 bg-white/30" />
             <div className="flex flex-wrap gap-4 sm:gap-6 md:gap-10">

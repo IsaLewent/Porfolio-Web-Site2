@@ -18,30 +18,32 @@ import StatsMonitor from "./components/StatsMonitor";
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
-const LoaderOverlay = ({ onReady }) => {
-  const { progress, active } = useProgress();
-  const { setIsLoaded } = useContext(LoadingContext);
-  const [visible, setVisible] = useState(true);
+const LoaderOverlay = () => {
+  const { progress } = useProgress();
+  const { isLoaded } = useContext(LoadingContext);
+  const [unmounted, setUnmounted] = useState(false);
 
   useEffect(() => {
-    if (progress === 100 || (!active && progress > 0)) {
-      setIsLoaded(true);
-      onReady();
-      setVisible(false);
-    }
-  }, [progress, active, setIsLoaded, onReady]);
+    if (!isLoaded) return;
+    const t = setTimeout(() => setUnmounted(true), 450);
+    return () => clearTimeout(t);
+  }, [isLoaded]);
 
-  if (!visible) return null;
+  if (unmounted) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black text-white transition-opacity duration-700 font-light">
+    <div
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-black text-white transition-opacity duration-400 font-light ${
+        isLoaded ? "opacity-0 pointer-events-none" : "opacity-100"
+      }`}
+    >
       <p className="mb-4 text-xl tracking-widest animate-pulse">
-        Loading {Math.floor(progress)}%
+        Loading {Math.min(100, Math.floor(progress))}%
       </p>
       <div className="relative h-1 overflow-hidden rounded-2xl w-60 bg-white/20">
         <div
           className="absolute top-0 left-0 h-full transition-all duration-300 bg-white"
-          style={{ width: `${progress}%` }}
+          style={{ width: `${Math.min(100, progress)}%` }}
         />
       </div>
     </div>
@@ -49,11 +51,7 @@ const LoaderOverlay = ({ onReady }) => {
 };
 
 const App = () => {
-  const [isReady, setIsReady] = useState(false);
-
   useGSAP(() => {
-    // Use native hardware-composited touch scrolling on mobile/touch devices to prevent touch-scroll jank;
-    // enable GSAP ScrollSmoother only on desktop pointer devices without unused data-speed effects scanning.
     const isTouchDevice =
       ScrollTrigger.isTouch === 1 ||
       window.matchMedia("(pointer: coarse)").matches;
@@ -72,13 +70,9 @@ const App = () => {
   return (
     <LoadingProvider>
       <StatsMonitor />
-      <LoaderOverlay onReady={() => setIsReady(true)} />
+      <LoaderOverlay />
 
-      <div
-        className={`${
-          isReady ? "opacity-100" : "opacity-0"
-        } transition-opacity duration-100`}
-      >
+      <div>
         <Navbar />
         <div id="smooth-wrapper">
           <div id="smooth-content">
