@@ -142,6 +142,24 @@ export const projects = [
       { id: 6, name: "Tweakpane" },
     ],
   },
+  {
+    id: 6,
+    name: "GPGPU Particles Hurricane",
+    description:
+      "An interactive 3D GPGPU tornado and storm simulation built with Three.js, custom GLSL shaders, and Vanilla JavaScript. Features ping-pong FBO compute scaling up to 65K particles, analytical 4D simplex curl-noise turbulence, procedural in-funnel 3D lightning with volumetric wall scattering, and a cinematic GSAP spline camera intro.",
+    href: "https://isalevent-particleshurricane.vercel.app/",
+    disabled: false,
+    image: "/assets/projects/particles-hurricane.png",
+    frameworks: [
+      { id: 1, name: "Vanilla JavaScript" },
+      { id: 2, name: "Three.js (WebGL)" },
+      { id: 3, name: "GLSL Shaders" },
+      { id: 4, name: "GPGPU" },
+      { id: 5, name: "GSAP" },
+      { id: 6, name: "Vite" },
+      { id: 7, name: "Tweakpane" },
+    ],
+  },
 ];
 
 export const socials = [

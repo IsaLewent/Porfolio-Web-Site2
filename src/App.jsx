@@ -69,7 +69,7 @@ const App = () => {
 
   return (
     <LoadingProvider>
-      <StatsMonitor />
+      {/* <StatsMonitor /> */}
       <LoaderOverlay />
 
       <div>
