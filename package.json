@@ -27,7 +27,8 @@
     "react-scroll": "^1.9.3",
     "stats.js": "^0.17.0",
     "tailwindcss": "^4.1.14",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "tweakpane": "^4.0.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",

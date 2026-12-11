@@ -9,6 +9,7 @@ import { useMediaQuery } from "react-responsive";
 
 import { LoadingContext } from "../LoadingContext";
 import IntroLoader from "./IntroLoader";
+import EnterButton from "./EnterButton";
 import { PaperBurnPlane } from "./PaperBurnStage";
 import ParticlesCircleScene from "./ParticlesCircleScene";
 import { CameraCurveController } from "./CameraCurveStage";
@@ -717,7 +718,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
         />
       )}
 
-      {/* Minimalist Centered ENTER Button (responsive touch target & keyboard accessible) */}
+      {/* Editorial Centered ENTER Button (Variant 5: diagonal paper wipe + rotating ✦ stars + 3D rolling Amiamie letters) */}
       <div
         className={`fixed inset-0 z-30 flex items-center justify-center pointer-events-none transition-all duration-500 ${
           cameraState === "ready"
@@ -725,32 +726,14 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
             : "opacity-0 scale-90"
         }`}
       >
-        <button
+        <EnterButton
           id="intro-enter-btn"
-          type="button"
+          ready={cameraState === "ready"}
           onClick={handleEnterClick}
-          onPointerEnter={(e) => {
-            if (activeStage3Preset && e.pointerType !== "touch") {
-              setIsEnterHovered(true);
-            }
+          onHoverChange={(hovered) => {
+            if (activeStage3Preset) setIsEnterHovered(hovered);
           }}
-          onPointerLeave={() => {
-            if (activeStage3Preset) setIsEnterHovered(false);
-          }}
-          onFocus={() => {
-            if (activeStage3Preset) setIsEnterHovered(true);
-          }}
-          onBlur={() => {
-            if (activeStage3Preset) setIsEnterHovered(false);
-          }}
-          className={`min-h-[46px] min-w-[140px] sm:min-h-[50px] sm:min-w-[160px] px-7 sm:px-10 py-3 sm:py-3.5 rounded-full border border-primary/40 hover:border-gold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/80 bg-[#090908]/75 hover:bg-gold/15 text-primary hover:text-gold hover:shadow-[0_0_28px_rgba(207,163,85,0.28)] text-xs sm:text-sm font-light tracking-[0.38em] sm:tracking-[0.42em] pl-[calc(1.75rem+0.38em)] sm:pl-[calc(2.5rem+0.42em)] uppercase transition-all duration-300 cursor-pointer ${
-            cameraState === "ready"
-              ? "pointer-events-auto"
-              : "pointer-events-none"
-          }`}
-        >
-          ENTER
-        </button>
+        />
       </div>
     </div>
   );

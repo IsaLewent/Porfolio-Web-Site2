@@ -5,6 +5,20 @@ import tailwindcss from "@tailwindcss/vite";
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+
+  // 👇 YENİ: ağdaki diğer cihazlardan (telefon) erişim için
+  server: {
+    host: true,      // 0.0.0.0 üzerinde dinler, yerel ağ IP'sini açar
+    port: 5173,
+    strictPort: true,
+  },
+
+  // 👇 YENİ (opsiyonel): `vite preview` ile build'i telefonda test etmek için
+  preview: {
+    host: true,
+    port: 4173,
+  },
+
   esbuild: {
     jsxInject: `import React from 'react'`,
   },

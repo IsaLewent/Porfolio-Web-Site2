@@ -149,7 +149,7 @@ void main() {
     radius += (targetRadius - radius) * radialLerp;
 
     // Single lightweight sin() + free 3D curlForce.z for organic, non-static 3D Z-depth (zero extra noise cost)
-    vec3 curlForce = curl(pos.xyz * 1.7 * info.x, uTime * 0.4, 0.1);
+    vec3 curlForce = curl(pos.xyz * 2.5 * info.x, uTime * 0.4, 0.1);
     float zWave = sin(angle * uZFreq + uTime * uZSpeed + info.x * 6.28318);
     float depthScale = mix(0.2, 1.0, bloomFactor);
     float targetZ = zWave * uZAmplitude * depthScale;
@@ -162,13 +162,13 @@ void main() {
     // Soften center repulsion slightly while hovering ENTER so magnetic contraction stays silky smooth
     vec3 mouseDelta = pos.xyz - uMouse.xyz;
     float mouseDist = length(mouseDelta.xy);
-    float mouseForce = (1.0 - smoothstep(0.0, 0.5, mouseDist)) * (1.0 - uHover * 0.65);
-    vec3 pushDirection = mouseDist > 0.0001 ? normalize(mouseDelta) : vec3(0.0);
+    float mouseForce = (1.0 - smoothstep(0.0, 0.4, mouseDist)) * (1.0 - uHover * 0.5);
+    vec3 pushDirection = mouseDist > 0.0001 ? normalize(mouseDelta) + 0.001 : vec3(0.0);
 
-    pos.xy += curlForce.xy * (0.003 * mix(0.45, 1.0, bloomFactor));
+    pos.xy += curlForce.xy * (0.004 * mix(0.45, 1.0, bloomFactor));
     pos.z  += curlForce.z * uZCurlScale * depthScale;
     pos.z   = clamp(pos.z, -0.75, 0.75);
-    pos.xyz += pushDirection * mouseForce * 0.03;
+    pos.xyz += pushDirection * mouseForce * 0.06;
 
     float prevEnergy = clamp(pos.w, 0.0, 1.0);
     float nextEnergy = clamp(max(prevEnergy * uMouseGlowDecay, mouseForce * 1.15), 0.0, 1.0);

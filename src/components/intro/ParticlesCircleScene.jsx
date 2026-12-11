@@ -203,7 +203,11 @@ export const ParticlesCircleScene = ({
       particlesFboFragmentShader,
       positionVariableTexture,
     );
-    const initialSpread = spreadRef ? spreadRef.current : startCompact ? 0.0 : 1.0;
+    const initialSpread = spreadRef
+      ? spreadRef.current
+      : startCompact
+        ? 0.0
+        : 1.0;
     positionVariable.material.uniforms.uTime = { value: 0.0 };
     positionVariable.material.uniforms.uInfo = { value: infoVariableTexture };
     positionVariable.material.uniforms.uMouse = { value: mouse3DRef.current };

@@ -39,6 +39,7 @@ const App = () => {
 
   return (
     <LoadingProvider>
+      <StatsMonitor />
       <IntroExperience portalPresetId={1} />
 
       <div>
