@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { socials } from "../constants";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
+import { LoadingContext } from "../components/LoadingContext";
 
 const Navbar = () => {
+  const { isLoaded } = useContext(LoadingContext);
   const navRef = useRef(null);
   const linksRef = useRef([]);
   const contactRef = useRef(null);
@@ -22,13 +24,13 @@ const Navbar = () => {
     });
     gsap.set(linksRef.current, {
       opacity: 0,
-      xPercent: 200,
+      xPercent: 32,
       force3D: true,
     });
 
     gsap.set(contactRef.current, {
       opacity: 0,
-      xPercent: -200,
+      xPercent: -24,
       force3D: true,
     });
 
@@ -36,7 +38,7 @@ const Navbar = () => {
       .timeline({ paused: true })
       .to(navRef.current, {
         xPercent: 0,
-        duration: 1,
+        duration: 0.75,
         ease: "power3.out",
       })
       .to(
@@ -44,21 +46,21 @@ const Navbar = () => {
         {
           opacity: 1,
           xPercent: 0,
-          duration: 0.5,
-          stagger: 0.1,
+          duration: 0.45,
+          stagger: 0.08,
           ease: "power2.out",
         },
-        "<",
+        "<+0.1",
       )
       .to(
         contactRef.current,
         {
           opacity: 1,
           xPercent: 0,
-          duration: 0.5,
+          duration: 0.45,
           ease: "power2.out",
         },
-        "<+0.2",
+        "<+0.15",
       );
 
     iconTl.current = gsap
@@ -82,6 +84,9 @@ const Navbar = () => {
   }, []);
 
   useEffect(() => {
+    if (!isLoaded) return;
+
+    setShowBurger(true);
     let lastScrollY = window.scrollY;
     let ticking = false;
 
@@ -91,9 +96,15 @@ const Navbar = () => {
 
       requestAnimationFrame(() => {
         const currentScrollY = window.scrollY;
-        const shouldShow =
-          currentScrollY <= lastScrollY || currentScrollY < 10;
-        setShowBurger((prev) => (prev === shouldShow ? prev : shouldShow));
+        const delta = currentScrollY - lastScrollY;
+        // Ignore tiny mobile touch jitter (<6px) so the hamburger never flickers or disappears
+        if (currentScrollY < 16) {
+          setShowBurger(true);
+        } else if (delta > 6) {
+          setShowBurger(false);
+        } else if (delta < -6) {
+          setShowBurger(true);
+        }
         lastScrollY = currentScrollY;
         ticking = false;
       });
@@ -101,7 +112,7 @@ const Navbar = () => {
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [isLoaded]);
 
   const toggleMenu = () => {
     if (isOpen) {
@@ -136,7 +147,10 @@ const Navbar = () => {
     <>
       <nav
         ref={navRef}
-        className="fixed z-50 flex flex-col justify-between w-full h-full section-px bg-black uppercase text-white/80 py-24 md:py-28 gap-y-8 md:w-3/5 md:left-2/5 lg:w-1/2 lg:left-1/2 overflow-y-auto overflow-x-hidden will-change-transform"
+        aria-hidden={!isOpen}
+        className={`fixed inset-0 top-0 left-0 z-[60] flex flex-col justify-between w-full h-dvh section-px bg-black uppercase text-white/80 py-20 sm:py-24 md:py-28 gap-y-8 md:w-3/5 md:left-2/5 lg:w-1/2 lg:left-1/2 overflow-y-auto overflow-x-hidden overscroll-contain will-change-transform ${
+          isOpen ? "pointer-events-auto" : "pointer-events-none"
+        }`}
       >
         <div className="flex flex-col text-4xl sm:text-5xl gap-y-4 md:text-6xl lg:text-7xl xl:text-8xl">
           {["Home", "Services", "Work", "Contact"].map((section, index) => (
@@ -184,10 +198,25 @@ const Navbar = () => {
         </div>
       </nav>
       <div
-        className="fixed z-50 flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full cursor-pointer md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 transition-[clip-path] duration-300"
-        onClick={toggleMenu}
+        role="button"
+        tabIndex={isLoaded ? 0 : -1}
+        aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
+        className={`fixed z-[65] flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 transition-[clip-path] duration-300 ${
+          isLoaded ? "cursor-pointer pointer-events-auto" : "pointer-events-none"
+        }`}
+        onClick={isLoaded ? toggleMenu : undefined}
+        onKeyDown={
+          isLoaded
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  toggleMenu();
+                }
+              }
+            : undefined
+        }
         style={
-          showBurger || isOpen
+          isLoaded && (showBurger || isOpen)
             ? { clipPath: "circle(50% at 50% 50%)" }
             : { clipPath: "circle(0% at 50% 50%)" }
         }

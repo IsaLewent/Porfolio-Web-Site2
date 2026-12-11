@@ -1,11 +1,12 @@
 import { useGSAP } from "@gsap/react";
-import { useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { socials } from "../constants";
 import Marquee from "../components/Marquee";
 import { useMediaQuery } from "react-responsive";
+import { LoadingContext } from "../components/LoadingContext";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -19,6 +20,8 @@ const marqueeItems = [
 ];
 
 const Contact = () => {
+  const { isLoaded } = useContext(LoadingContext);
+  const [isNearViewport, setIsNearViewport] = useState(false);
   const sectionRef = useRef(null);
   const contextRef = useRef(null);
   const headerBorderRef = useRef(null);
@@ -36,8 +39,29 @@ const Contact = () => {
 
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
+  // Lazily initialize Contact SplitText & ScrollTriggers ONLY when user scrolls within 550px
+  useEffect(() => {
+    if (!isLoaded || isNearViewport || !sectionRef.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsNearViewport(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "180px 0px" },
+    );
+    io.observe(sectionRef.current);
+    return () => io.disconnect();
+  }, [isLoaded, isNearViewport]);
+
   useGSAP(
     (_, contextSafe) => {
+      if (!isNearViewport) return;
       let isCancelled = false;
       let msgSplit = null;
 
@@ -155,14 +179,18 @@ const Contact = () => {
         });
       });
 
-      document.fonts.ready.then(setupSplit);
+      document.fonts.ready.then(() => {
+        if (isCancelled) return;
+        setupSplit();
+        ScrollTrigger.refresh();
+      });
 
       return () => {
         isCancelled = true;
         if (msgSplit) msgSplit.revert();
       };
     },
-    { scope: sectionRef, dependencies: [isMobile] },
+    { scope: sectionRef, dependencies: [isNearViewport, isMobile] },
   );
 
   return (

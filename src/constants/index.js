@@ -61,23 +61,23 @@ export const servicesData = [
   },
 ];
 export const projects = [
+  // {
+  //   id: 1,
+  //   name: "My First Portfolio Web-Site",
+  //   description:
+  //     "A modern, 3D-enabled landing page designed for the 'Just Coder' email service for developers. The project was implemented with a dynamic and interactive sharing using pure HTML, CSS, and JavaScript.",
+  //   href: "",
+  //   disabled: true,
+  //   image: "/assets/projects/first-portfolio.webp",
+  //   frameworks: [
+  //     { id: 1, name: "Html" },
+  //     { id: 2, name: "CSS" },
+  //     { id: 3, name: "JavaScript" },
+  //   ],
+  // },
   {
     id: 1,
-    name: "My First Portfolio Web-Site",
-    description:
-      "A modern, 3D-enabled landing page designed for the 'Just Coder' email service for developers. The project was implemented with a dynamic and interactive sharing using pure HTML, CSS, and JavaScript.",
-    href: "",
-    disabled: true,
-    image: "/assets/projects/first-portfolio.webp",
-    frameworks: [
-      { id: 1, name: "Html" },
-      { id: 2, name: "CSS" },
-      { id: 3, name: "JavaScript" },
-    ],
-  },
-  {
-    id: 2,
-    name: "My Second Porfolio Web-Site",
+    name: "My First Porfolio Web-Site",
     description:
       "My personal portfolio site with a futuristic space theme, developed using React + Vite and Tailwind CSS. I combined the 'Astronaut' 3D object, modeled in Blender, with JavaScript to create a dynamic 'hero' area.",
     href: "https://isa-portfolio-2.vercel.app/",
@@ -93,8 +93,8 @@ export const projects = [
     ],
   },
   {
-    id: 3,
-    name: "My Third Portfolio Web-Site",
+    id: 2,
+    name: "My Second Portfolio Web-Site",
     description:
       "A minimalist portfolio site focused on premium brands, coded with React + Vite and Tailwind CSS. At the heart of the design is a custom 3D planet model created in Blender, integrated with JavaScript.",
     href: "https://isa-portfolio-bay.vercel.app/",
@@ -110,7 +110,7 @@ export const projects = [
     ],
   },
   {
-    id: 4,
+    id: 3,
     name: "Mia-Room-Folio",
     description: "An interactive, cozy 3D isometric web portfolio. Features a custom room modeled and texture-baked in Blender, brought to life with Three.js and Vanilla JavaScript. The design blends 90s retro arcade aesthetics with smooth GSAP animations and a modern Neo-Brutalism UI.",
     href: "https://mia-room-folio.vercel.app/",
@@ -126,7 +126,7 @@ export const projects = [
     ],
   },
   {
-    id: 5,
+    id: 4,
     name: "WebGL Black Hole",
     description:
       "An interactive 3D gravitational lensing simulation built with Three.js, custom GLSL shaders, and Vanilla JavaScript. Features a multi-pass camera-angle distortion pipeline, relativistic Doppler beaming across the accretion disc, a baked procedural electric nebula, and a cinematic GSAP camera intro with dynamic FOV.",
@@ -143,7 +143,7 @@ export const projects = [
     ],
   },
   {
-    id: 6,
+    id: 5,
     name: "GPGPU Particles Hurricane",
     description:
       "An interactive 3D GPGPU tornado and storm simulation built with Three.js, custom GLSL shaders, and Vanilla JavaScript. Features ping-pong FBO compute scaling up to 65K particles, analytical 4D simplex curl-noise turbulence, procedural in-funnel 3D lightning with volumetric wall scattering, and a cinematic GSAP spline camera intro.",

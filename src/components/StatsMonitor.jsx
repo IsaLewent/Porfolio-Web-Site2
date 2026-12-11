@@ -6,21 +6,24 @@ const StatsMonitor = () => {
   const telemetryRef = useRef(null);
   const resetFnRef = useRef(null);
 
-  const hasQueryFlag =
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).has("stats");
-  const isEnabled = import.meta.env.DEV || hasQueryFlag;
+  const params =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search)
+      : new URLSearchParams();
+  const hasQueryFlag = params.has("stats");
+  const isBenchMode = params.has("bench");
+  const isEnabled = import.meta.env.DEV || hasQueryFlag || isBenchMode;
 
   useEffect(() => {
     if (!isEnabled) return;
 
-    // Show standard clickable stats.js widget in dev, or all 3 panels (FPS/MS/MB) when ?stats=1 is set
-    const panelIndices = hasQueryFlag ? [0, 1, 2] : [0];
+    // Default to Panel 1 (MS - frame render duration) as requested; ?stats=all shows FPS/MS/MB
+    const panelIndices = hasQueryFlag ? [1, 0, 2] : [1];
     const panels = panelIndices.map((panelIndex, idx) => {
       const s = new Stats();
       s.showPanel(panelIndex);
       s.dom.style.position = "fixed";
-      s.dom.style.top = "12px";
+      s.dom.style.top = "48px";
       s.dom.style.left = `${12 + idx * 84}px`;
       s.dom.style.zIndex = "9999";
       s.dom.style.pointerEvents = "auto";
@@ -31,6 +34,7 @@ const StatsMonitor = () => {
     let rafId;
     let lastTime = performance.now();
     let frameTimes = [];
+    let phaseFrameTimes = {};
     let fpsBuckets = [];
     let bucketFrames = 0;
     let bucketStart = lastTime;
@@ -40,6 +44,7 @@ const StatsMonitor = () => {
     const resetMetrics = () => {
       const now = performance.now();
       frameTimes = [];
+      phaseFrameTimes = {};
       fpsBuckets = [];
       longTasks = [];
       bucketFrames = 0;
@@ -66,6 +71,22 @@ const StatsMonitor = () => {
       }
     }
 
+    const summarizeList = (list) => {
+      if (!list.length) return null;
+      const sorted = [...list].sort((a, b) => a - b);
+      const total = list.reduce((acc, v) => acc + v, 0);
+      return {
+        frames: list.length,
+        avgMs: Number((total / list.length).toFixed(2)),
+        p95Ms: Number(
+          sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))].toFixed(2),
+        ),
+        maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
+        over20ms: list.filter((t) => t > 20).length,
+        over33ms: list.filter((t) => t > 33.3).length,
+      };
+    };
+
     const computeSummary = () => {
       const sortedMs = [...frameTimes].sort((a, b) => a - b);
       const count = frameTimes.length || 1;
@@ -86,6 +107,11 @@ const StatsMonitor = () => {
         ? performance.memory.usedJSHeapSize / 1048576
         : 0;
       const allGsap = gsap.globalTimeline.getChildren(true, true, true);
+      const phases = {};
+      for (const [k, v] of Object.entries(phaseFrameTimes)) {
+        const s = summarizeList(v);
+        if (s) phases[k] = s;
+      }
 
       return {
         frames: frameTimes.length,
@@ -105,26 +131,34 @@ const StatsMonitor = () => {
         domNodes: document.getElementsByTagName("*").length,
         activeGsap: allGsap.filter((a) => a.isActive()).length,
         totalGsap: allGsap.length,
+        phases,
       };
     };
 
     const updateTelemetryAttr = () => {
       const jsonStr = JSON.stringify(computeSummary());
       if (telemetryRef.current) {
-        telemetryRef.current.setAttribute("aria-label", `STATS:${jsonStr}`);
+        telemetryRef.current.textContent = jsonStr;
       }
     };
 
+    // Prime stats.js panels so p.update() measures genuine full frame-to-frame MS (JS + GSAP + WebGL + Paint)
+    for (const p of panels) p.begin();
+
     const loop = () => {
-      for (const p of panels) p.begin();
+      for (const p of panels) p.update();
       const now = performance.now();
       const dt = now - lastTime;
       lastTime = now;
 
       if (dt > 0 && dt < 2000) {
         frameTimes.push(dt);
+        const phase = document.documentElement.dataset.introPhase || "hero";
+        if (!phaseFrameTimes[phase]) phaseFrameTimes[phase] = [];
+        phaseFrameTimes[phase].push(dt);
+
         bucketFrames++;
-        if (now - bucketStart >= 400) {
+        if (now - bucketStart >= 350) {
           fpsBuckets.push((bucketFrames * 1000) / (now - bucketStart));
           bucketFrames = 0;
           bucketStart = now;
@@ -136,7 +170,6 @@ const StatsMonitor = () => {
         }
       }
 
-      for (const p of panels) p.end();
       rafId = requestAnimationFrame(loop);
     };
 
@@ -156,25 +189,48 @@ const StatsMonitor = () => {
   if (!isEnabled) return null;
 
   return (
-    <button
-      id="stats-reset"
-      ref={telemetryRef}
-      type="button"
-      aria-label="STATS:{}"
-      onClick={() => resetFnRef.current && resetFnRef.current()}
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        width: "4px",
-        height: "4px",
-        opacity: 0.01,
-        zIndex: 10000,
-        padding: 0,
-        border: "none",
-        background: "transparent",
-      }}
-    />
+    <>
+      <button
+        id="stats-reset"
+        type="button"
+        onClick={() => resetFnRef.current && resetFnRef.current()}
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "4px",
+          height: "4px",
+          opacity: 0.01,
+          zIndex: 10000,
+          padding: 0,
+          border: "none",
+          background: "transparent",
+        }}
+      />
+      {isBenchMode && (
+        <pre
+          id="stats-telemetry"
+          ref={telemetryRef}
+          style={{
+            position: "fixed",
+            bottom: "4px",
+            left: "4px",
+            maxWidth: "96vw",
+            padding: "4px 6px",
+            background: "rgba(0,0,0,0.85)",
+            color: "#0f0",
+            fontSize: "9px",
+            lineHeight: "1.2",
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-all",
+            pointerEvents: "none",
+            zIndex: 9998,
+          }}
+        >
+          {"{}"}
+        </pre>
+      )}
+    </>
   );
 };
 

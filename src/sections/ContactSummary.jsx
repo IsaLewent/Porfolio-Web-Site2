@@ -1,10 +1,11 @@
-import { useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import Marquee from "../components/Marquee";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useMediaQuery } from "react-responsive";
+import { LoadingContext } from "../components/LoadingContext";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -28,36 +29,69 @@ const items2 = [
 ];
 
 const ContactSummary = () => {
+  const { isLoaded } = useContext(LoadingContext);
+  const [isNearViewport, setIsNearViewport] = useState(false);
   const containerRef = useRef(null);
   const paragraphRef = useRef(null);
+  const tlRef = useRef(null);
   const isMobile = useMediaQuery({ maxWidth: 768 });
 
+  useEffect(() => {
+    if (!isLoaded || isNearViewport || !containerRef.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsNearViewport(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "240px 0px" },
+    );
+    io.observe(containerRef.current);
+    return () => io.disconnect();
+  }, [isLoaded, isNearViewport]);
+
+  // Register pinned ScrollTrigger height cleanly with anticipatePin (zero frame-0 SplitText!)
   useGSAP(
-    (_, contextSafe) => {
-      if (!containerRef.current || !paragraphRef.current) return;
+    () => {
+      if (!containerRef.current) return;
 
-      let isCancelled = false;
-      let split = null;
-
-      // Create the pinned ScrollTrigger synchronously in DOM mount order so #Contact below
-      // gets exact scroll offsets immediately without needing a layout-thrashing refresh during Hero intro!
-      const tl = gsap.timeline({
+      tlRef.current = gsap.timeline({
         scrollTrigger: {
           trigger: containerRef.current,
           start: "center center",
           end: isMobile ? "+=420" : "+=650",
           pin: true,
           pinSpacing: true,
+          anticipatePin: 1,
           scrub: 0.7,
         },
       });
+    },
+    {
+      dependencies: [isMobile],
+      scope: containerRef,
+    },
+  );
+
+  // Lazily split characters ONLY when user scrolls within 650px of ContactSummary
+  useGSAP(
+    (_, contextSafe) => {
+      if (!isNearViewport || !paragraphRef.current || !tlRef.current) return;
+
+      let isCancelled = false;
+      let split = null;
 
       const setup = contextSafe(() => {
-        if (isCancelled || !paragraphRef.current) return;
+        if (isCancelled || !paragraphRef.current || !tlRef.current) return;
 
         split = new SplitText(paragraphRef.current, { type: "words, chars" });
 
-        tl.from(split.chars, {
+        tlRef.current.from(split.chars, {
           y: 70,
           opacity: 0,
           rotate: 4,
@@ -72,13 +106,11 @@ const ContactSummary = () => {
 
       return () => {
         isCancelled = true;
-        if (split) {
-          split.revert();
-        }
+        if (split) split.revert();
       };
     },
     {
-      dependencies: [isMobile],
+      dependencies: [isNearViewport, isMobile],
       scope: containerRef,
     },
   );

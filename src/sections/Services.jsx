@@ -1,14 +1,17 @@
-import { useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { servicesData } from "../constants";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { useMediaQuery } from "react-responsive";
+import { LoadingContext } from "../components/LoadingContext";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const Services = () => {
+  const { isLoaded } = useContext(LoadingContext);
+  const [isNearViewport, setIsNearViewport] = useState(false);
   const isMobile = useMediaQuery({ maxWidth: "768px" });
   const text = isMobile
     ? "Secure & Performant Full-Stack Web | Smooth UX "
@@ -23,8 +26,48 @@ const Services = () => {
   const containerRef = useRef(null);
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
+  // Lazily prepare SplitText ONLY once user scrolls close to Services (160px margin, armed after Hero entrance or on first scroll)
+  // so Services NEVER runs SplitText / ScrollTrigger.refresh mid-portal!
+  useEffect(() => {
+    if (!isLoaded || isNearViewport || !sectionRef.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+
+    let io = null;
+    const armObserver = () => {
+      if (io || !sectionRef.current) return;
+      io = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            setIsNearViewport(true);
+            io.disconnect();
+          }
+        },
+        { rootMargin: "160px 0px" },
+      );
+      io.observe(sectionRef.current);
+    };
+
+    const onFirstScroll = () => {
+      armObserver();
+      window.removeEventListener("scroll", onFirstScroll);
+    };
+
+    const armTimer = setTimeout(armObserver, 2200);
+    window.addEventListener("scroll", onFirstScroll, { passive: true });
+
+    return () => {
+      clearTimeout(armTimer);
+      window.removeEventListener("scroll", onFirstScroll);
+      if (io) io.disconnect();
+    };
+  }, [isLoaded, isNearViewport]);
+
   useGSAP(
     (_, contextSafe) => {
+      if (!isNearViewport) return;
       let isCancelled = false;
       const splits = [];
 
@@ -256,14 +299,18 @@ const Services = () => {
         });
       });
 
-      document.fonts.ready.then(setupAnimations);
+      document.fonts.ready.then(() => {
+        if (isCancelled) return;
+        setupAnimations();
+        ScrollTrigger.refresh();
+      });
 
       return () => {
         isCancelled = true;
         splits.forEach((s) => s.revert());
       };
     },
-    { scope: sectionRef, dependencies: [isMobile] },
+    { scope: sectionRef, dependencies: [isNearViewport, isMobile] },
   );
 
   return (

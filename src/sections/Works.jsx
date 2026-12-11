@@ -1,15 +1,18 @@
 import { projects } from "../constants";
 import { Icon } from "@iconify/react";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { useMediaQuery } from "react-responsive";
+import { LoadingContext } from "../components/LoadingContext";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const Works = () => {
+  const { isLoaded } = useContext(LoadingContext);
+  const [isNearViewport, setIsNearViewport] = useState(false);
   const isMobile = useMediaQuery({ maxWidth: "768px" });
   const isDesktopHoverMode = useMediaQuery({
     query: "(min-width: 1024px) and (hover: hover) and (pointer: fine)",
@@ -22,6 +25,7 @@ const Works = () => {
   to drive results and impact`;
 
   const sectionRef = useRef(null);
+  const listRef = useRef(null);
   const overlaysRef = useRef([]);
   const mouse = useRef({ x: 0, y: 0 });
   const moveX = useRef(null);
@@ -35,8 +39,29 @@ const Works = () => {
   const containerRef = useRef(null);
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
+  // Lazily prepare Works SplitText ONLY when user scrolls within 180px (never fires during Portal -> Hero!)
+  useEffect(() => {
+    if (!isLoaded || isNearViewport || !sectionRef.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsNearViewport(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "180px 0px" },
+    );
+    io.observe(sectionRef.current);
+    return () => io.disconnect();
+  }, [isLoaded, isNearViewport]);
+
   useGSAP(
     (_, contextSafe) => {
+      if (!isNearViewport) return;
       let isCancelled = false;
       const splits = [];
 
@@ -282,19 +307,33 @@ const Works = () => {
         });
       });
 
-      document.fonts.ready.then(setupAnimations);
+      document.fonts.ready.then(() => {
+        if (isCancelled) return;
+        setupAnimations();
+        ScrollTrigger.refresh();
+      });
 
       return () => {
         isCancelled = true;
         splits.forEach((s) => s.revert());
       };
     },
-    { scope: sectionRef, dependencies: [isMobile, isDesktopHoverMode] },
+    { scope: sectionRef, dependencies: [isNearViewport, isMobile, isDesktopHoverMode] },
   );
 
-  const handleMouseEnter = (index) => {
+  const handleMouseEnter = (index, e) => {
     if (!isDesktopHoverMode) return;
+    const wasHidden = currentIndex === null;
     setCurrentIndex(index);
+
+    if (wasHidden && previewRef.current && listRef.current && e) {
+      const rect = listRef.current.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      mouse.current.x = x;
+      mouse.current.y = y;
+      gsap.set(previewRef.current, { x, y });
+    }
 
     const el = overlaysRef.current[index];
     if (!el) return;
@@ -409,6 +448,7 @@ const Works = () => {
       </div>
 
       <div
+        ref={listRef}
         className={`projects-list relative flex flex-col ${
           isDesktopHoverMode ? "gap-2" : "gap-0"
         } font-extralight`}
@@ -416,7 +456,7 @@ const Works = () => {
       >
         {projects.map((project, index) => (
           <div
-            onMouseEnter={() => handleMouseEnter(index)}
+            onMouseEnter={(e) => handleMouseEnter(index, e)}
             onMouseLeave={() => handleMouseLeave(index)}
             key={project.id}
             className={`project-item relative flex flex-col cursor-pointer group ${

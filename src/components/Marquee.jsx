@@ -128,60 +128,70 @@ const Marquee = ({
 
     let isVisible = false;
     let resetCall = null;
+    let tl = null;
+    let obs = null;
 
-    const tl = horizontalLoop(itemsRef.current, {
-      repeat: -1,
-      paddingRight: 30,
-      reversed: reverse,
-      paused: true,
-    });
+    // Lazily create horizontalLoop & wheel/touch Observer ONLY when Marquee approaches viewport:
+    // eliminates 3 frame-0 layout reflows and 3 global scroll listeners during Hero/Services/Works!
+    const ensureInitialized = () => {
+      if (tl) return;
+      tl = horizontalLoop(itemsRef.current, {
+        repeat: -1,
+        paddingRight: 30,
+        reversed: reverse,
+        paused: true,
+      });
+
+      obs = Observer.create({
+        type: "wheel,touch",
+        passive: true,
+        onChangeY(self) {
+          if (!isVisible || !tl) return;
+          let factor = 2.5;
+          if ((!reverse && self.deltaY < 0) || (reverse && self.deltaY > 0)) {
+            factor *= -1;
+          }
+          gsap.to(tl, {
+            timeScale: factor * 2.5,
+            duration: 0.2,
+            ease: "none",
+            overwrite: true,
+          });
+          if (resetCall) resetCall.kill();
+          resetCall = gsap.delayedCall(0.25, () => {
+            if (!isVisible || !tl) return;
+            gsap.to(tl, {
+              timeScale: factor / 2.5,
+              duration: 0.8,
+              ease: "none",
+              overwrite: true,
+            });
+          });
+        },
+      });
+    };
 
     const io = new IntersectionObserver(
       ([entry]) => {
         isVisible = entry.isIntersecting;
         if (isVisible) {
+          ensureInitialized();
+          obs?.enable();
           reverse ? tl.reverse() : tl.play();
         } else {
-          tl.pause();
+          tl?.pause();
+          obs?.disable();
         }
       },
-      { rootMargin: "200px 0px" },
+      { rootMargin: "250px 0px" },
     );
     io.observe(el);
 
-    const obs = Observer.create({
-      type: "wheel,touch",
-      passive: true,
-      onChangeY(self) {
-        if (!isVisible) return;
-        let factor = 2.5;
-        if ((!reverse && self.deltaY < 0) || (reverse && self.deltaY > 0)) {
-          factor *= -1;
-        }
-        gsap.to(tl, {
-          timeScale: factor * 2.5,
-          duration: 0.2,
-          ease: "none",
-          overwrite: true,
-        });
-        if (resetCall) resetCall.kill();
-        resetCall = gsap.delayedCall(0.25, () => {
-          if (!isVisible) return;
-          gsap.to(tl, {
-            timeScale: factor / 2.5,
-            duration: 0.8,
-            ease: "none",
-            overwrite: true,
-          });
-        });
-      },
-    });
-
     return () => {
       if (resetCall) resetCall.kill();
-      obs.kill();
+      obs?.kill();
       io.disconnect();
-      tl.kill();
+      tl?.kill();
     };
   }, [items, reverse]);
 

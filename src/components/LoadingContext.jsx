@@ -1,16 +1,31 @@
 import { createContext, useState } from "react";
 /* eslint-disable react-refresh/only-export-components */
 
-// 1. Context'i oluşturuyoruz (Bileşenlerin abone olacağı merkez)
 export const LoadingContext = createContext();
 
-// 2. Provider bileşenini oluşturuyoruz (Sarmalayıcı)
 export const LoadingProvider = ({ children }) => {
-  // Yükleme durumunu tutacak state (Başlangıçta false, çünkü henüz yüklenmedi)
+  // heroMountReady: Intro ilk açılış kasılmasını (özellikle iPhone 7'de) önlemek için Hero Canvas'ı erteler
+  const [heroMountReady, setHeroMountReady] = useState(false);
+  // assetsReady: Planet.glb + Hero GPU shader warmup bittiğinde true olur
+  const [assetsReady, setAssetsReady] = useState(false);
+  // isLoaded: Hero intro animasyonları (Planet düşüşü, ISA başlık, AnimateText) ne zaman başlamalı
   const [isLoaded, setIsLoaded] = useState(false);
+  // introBlocking: Intro WebGL sahnesi aktifken Hero Canvas'ı frameloop="never" uyku modunda tutar
+  const [introBlocking, setIntroBlocking] = useState(false);
 
   return (
-    <LoadingContext.Provider value={{ isLoaded, setIsLoaded }}>
+    <LoadingContext.Provider
+      value={{
+        heroMountReady,
+        setHeroMountReady,
+        assetsReady,
+        setAssetsReady,
+        isLoaded,
+        setIsLoaded,
+        introBlocking,
+        setIntroBlocking,
+      }}
+    >
       {children}
     </LoadingContext.Provider>
   );

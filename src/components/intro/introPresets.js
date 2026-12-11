@@ -1,0 +1,91 @@
+import * as THREE from "three";
+
+/**
+ * Kilitlenen Stage 3 Kamera Profili (Örnek 1 · Sinematik Fren):
+ * - Yukarıdan J-eğrisi boyunca arc-length parametreli `getPointAt` + `lookAtCurve` + Dinamik FOV
+ * - Stage 2 kağıt yanma animasyonu tam %30'a ulaştığında beklemeden ivmelenmeye başlar.
+ */
+export const CAMERA_CURVE_PRESET = {
+  id: 1,
+  name: "Sinematik Fren",
+  duration: 2.5,
+  ease: "expo.inOut",
+  burnOverlapAt: 0.3,
+  startOffset: [0, 5.2, 2.2],
+  controlOffset: [0, 0.45, 1.65],
+  lookStart: [0, 0.75, 0],
+  lookControl: [0, 0.2, 0],
+  startFov: 88,
+  endFov: 75,
+};
+
+/**
+ * Kilitlenen Parçacık Aşama 1 Profili (Örnek 3 · Sarmal Kademeli Açılım & İnce Katman):
+ * - Paper Burn %30 anında Kamera Curve ile senkron içten dışa kademeli açılım (clamped [0..1])
+ * - Ücretsiz 3D curl().z + hafif harmonik Z dalgası (sabit olmayan yumuşak 3D derinlik)
+ */
+export const PARTICLE_STAGE1_LOCKED = {
+  id: 3,
+  name: "Sarmal Kademeli Açılım & İnce Katman",
+  spreadDelay: 0.05,
+  spreadDuration: 2.35,
+  spreadEase: "power3.inOut",
+  spreadLag: 0.42,
+  zAmplitude: 0.24,
+  zCurlScale: 0.0055,
+  zFreq: 2.0,
+  zSpeed: 0.42,
+};
+
+/**
+ * Kilitlenen Parçacık Aşama 2 Profili (Örnek 2 · Sıcak Kehribar & Yüksek Kontrast):
+ * - Doygun kehribar-altın iç çekirdek → saf beyaz dış kenar
+ * - Yörünge hızına duyarlı bal-altın ışıltı + FBO pos.w kanalında ~1.8s altın fare/dokunma izi
+ */
+export const PARTICLE_STAGE2_LOCKED = {
+  id: 2,
+  name: "Sıcak Kehribar & Yüksek Kontrast",
+  innerColor: [0.94, 0.64, 0.18],
+  outerColor: [1.0, 1.0, 1.0],
+  speedColor: [1.0, 0.82, 0.36],
+  pointerColor: [1.0, 0.74, 0.2],
+  innerRadius: 0.78,
+  outerRadius: 1.48,
+  speedMix: 0.42,
+  mouseGlowDecay: 0.972,
+  pointerBoost: 0.52,
+};
+
+/**
+ * Kilitlenen Parçacık Aşama 3 Profili (Örnek 2 · Güçlü Çekirdek Kilitlenmesi):
+ * - Masaüstünde (ve fareli ortamlarda) 3D kamera paralaksı + %21 manyetik daralma, 1.95× ivme & erimiş kehribar parıltı
+ * - Mobilde (`isPhone`) ve dokunmatik (`pointerType === "touch"`) etkileşimde sıfır yükle devre dışı bırakılır.
+ */
+export const PARTICLE_STAGE3_LOCKED = {
+  id: 2,
+  name: "Güçlü Çekirdek Kilitlenmesi",
+  parallaxX: 0.4,
+  parallaxY: 0.28,
+  parallaxLookOffset: 0.1,
+  parallaxDamp: 5.5,
+  hoverContract: 0.21,
+  hoverSpeedBoost: 0.95,
+  hoverColor: [1.0, 0.72, 0.22],
+  hoverColorMix: 0.62,
+  hoverLumaBoost: 0.26,
+  hoverInDuration: 0.5,
+  hoverOutDuration: 0.85,
+  hoverEase: "power3.out",
+};
+
+/**
+ * Ekran oranına göre parçacık dairesinin (r ≈ 1.8) telefon (360px+), tablet ve masaüstünde
+ * taşmadan tam sığacağı ideal ön kamera Z mesafesini hesaplar.
+ */
+export function computeResponsiveFrontZ(width, height, fovDeg = 75) {
+  const aspect = width / Math.max(1, height);
+  if (aspect >= 1.15) return 3.0;
+  const halfFovTan = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
+  const neededZ = 2.08 / (aspect * halfFovTan);
+  return THREE.MathUtils.clamp(neededZ, 3.3, 6.4);
+}
