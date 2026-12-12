@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { LoaderSubtitlePrompt } from "./LoaderAudioPrompt";
 
 /**
  * Tek bir rakam hanesi için: eski rakam yukarıya rotasyonlu gider,
@@ -108,8 +109,10 @@ const RollingDigit = ({ digit }) => {
  */
 const IntroLoader = ({
   progress = 0,
+  promptReady = false,
   fadingOut = false,
   transparentBg = false,
+  onAudioPromptAccept,
 }) => {
   const clamped = Math.min(100, Math.max(0, Math.round(progress)));
   const digits = String(clamped).padStart(2, "0").split("");
@@ -130,8 +133,8 @@ const IntroLoader = ({
         <span className="shrink-0">VOL. 2026</span>
       </div>
 
-      {/* Center orbital gold ring + ISA + rotating rolling digits */}
-      <div className="flex flex-col items-center justify-center gap-5 sm:gap-6 my-auto">
+      {/* Center orbital gold ring + ISA + rotating rolling digits + 100% Audio Prompt */}
+      <div className="flex flex-col items-center justify-center gap-5 sm:gap-6 my-auto pt-6 sm:pt-7">
         <div className="relative flex items-center justify-center w-36 h-36 sm:w-44 sm:h-44 lg:w-48 lg:h-48">
           <svg
             className="w-full h-full -rotate-90"
@@ -180,9 +183,11 @@ const IntroLoader = ({
           </div>
         </div>
 
-        <p className="text-[10px] min-[400px]:text-[11px] sm:text-xs tracking-[0.26em] sm:tracking-[0.32em] uppercase text-black/55 font-light text-center">
-          Crafting Interactive Space
-        </p>
+        <LoaderSubtitlePrompt
+          readyForPrompt={promptReady}
+          disabled={fadingOut}
+          onSelect={onAudioPromptAccept}
+        />
       </div>
 
       {/* Bottom minimal line */}

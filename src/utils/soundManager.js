@@ -286,9 +286,10 @@ class SoundManager {
       return false;
     }
 
-    if (!this.buffers.has(key)) {
+    const needsBuffer = !this.buffers.has(key);
+    if (needsBuffer) {
       this.preload(key);
-      if (delayMs === 0) return false;
+      if (delayMs === 0 && !overrides.waitForUnlock) return false;
     }
 
     if (replacePrevious) {
@@ -376,9 +377,12 @@ class SoundManager {
 
     if (delayMs > 0) {
       entry.timer = setTimeout(startPlayback, delayMs);
-    } else if (overrides.waitForUnlock && ctx.state !== "running") {
-      this.unlock().then((ok) => {
-        if (ok && bucket.has(entry)) startPlayback();
+    } else if (
+      overrides.waitForUnlock &&
+      (ctx.state !== "running" || !this.buffers.has(key))
+    ) {
+      Promise.all([this.unlock(), this.preload(key)]).then(([ok, buf]) => {
+        if (ok && buf && bucket.has(entry)) startPlayback();
         else bucket.delete(entry);
       });
     } else {

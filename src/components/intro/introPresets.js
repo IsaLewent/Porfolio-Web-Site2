@@ -89,3 +89,35 @@ export function computeResponsiveFrontZ(width, height, fovDeg = 75) {
   const neededZ = 2.08 / (aspect * halfFovTan);
   return THREE.MathUtils.clamp(neededZ, 3.3, 6.4);
 }
+
+/**
+ * Kilitlenen Loading %100 -> Ses İzni Animasyon Profili (Varyant 1 · Akıcı & Sinematik):
+ * - "Crafting Interactive Space" harf harf yukarı pozisyon + scale küçülerek çıkar ve DOM'dan temizlenir.
+ * - "You wanna hear something?" harf harf aşağıdan pozisyon + scale büyüyerek yerleşir.
+ * - Tam altında ortalı "Yeah, sure!" ve "Definitely yes :)" butonları pürüzsüz belirir.
+ */
+export const AUDIO_PROMPT_LOCKED = {
+  exit: {
+    y: -20,
+    scale: 0.72,
+    duration: 0.44,
+    stagger: 0.018,
+    ease: "power3.in",
+  },
+  questionEnterDelay: 0.34,
+  enter: {
+    y: 22,
+    scale: 0.74,
+    duration: 0.58,
+    stagger: 0.022,
+    ease: "expo.out",
+  },
+  buttonsDelay: 0.62,
+  buttons: {
+    y: 16,
+    scale: 0.88,
+    duration: 0.52,
+    stagger: 0.09,
+    ease: "power3.out",
+  },
+};

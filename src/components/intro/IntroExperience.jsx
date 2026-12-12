@@ -252,7 +252,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   const canvasDpr = isPhone ? [1, 1.15] : isTablet ? [1, 1.35] : [1, 1.6];
 
   // Independent state machine for seamless overlaps & progressive per-stage GPU disposal
-  // loaderPhase: loading | fading | done
+  // loaderPhase: loading | prompt | fading | done
   // burnState:   idle | burning | disposed
   // cameraState: waiting | curve | ready | entering | clearing | done
   const [loaderPhase, setLoaderPhase] = useState("loading");
@@ -321,6 +321,8 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
       phase = "stage3_curve";
     } else if (burnState === "burning") {
       phase = "stage2_burn";
+    } else if (loaderPhase === "prompt") {
+      phase = "stage1_audio_prompt";
     } else if (loaderPhase !== "done") {
       phase = "stage1_loading";
     }
@@ -557,10 +559,8 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
       if (current >= 100 && ready) {
         clearInterval(interval);
         burnTimer = setTimeout(() => {
-          setLoaderPhase("fading");
-          setBurnState("burning");
-          soundManager.playEffect("paperBurn");
-        }, 280);
+          setLoaderPhase("prompt");
+        }, 180);
       }
     }, 45);
 
@@ -575,6 +575,28 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     const t = setTimeout(() => setLoaderPhase("done"), 500);
     return () => clearTimeout(t);
   }, [loaderPhase]);
+
+  const handleAudioPromptAccept = useCallback(() => {
+    if (loaderPhase !== "prompt") return;
+    // Unlock Web Audio synchronously inside user gesture so paperBurn & particlesWhoosh play 100% reliably
+    soundManager.unlock();
+    soundManager.playEffect("paperBurn", { waitForUnlock: true });
+    setLoaderPhase("fading");
+    setBurnState("burning");
+  }, [loaderPhase]);
+
+  // Allow keyboard Enter/Space to accept the 100% audio prompt cleanly
+  useEffect(() => {
+    if (loaderPhase !== "prompt") return;
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleAudioPromptAccept();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [loaderPhase, handleAudioPromptAccept]);
 
   const handleBurnOverlap = useCallback(() => {
     setCameraState((prev) => {
@@ -651,7 +673,13 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
       {introCanvasReady && (
         <div className="fixed inset-0 z-10">
           <Canvas
-            frameloop={isClearing ? "never" : "always"}
+            frameloop={
+              isClearing
+                ? "never"
+                : loaderPhase === "prompt"
+                  ? "demand"
+                  : "always"
+            }
             dpr={canvasDpr}
             gl={{
               antialias: !isPhone,
@@ -686,7 +714,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
                 minBrightness={minBrightness}
                 staggerWarmup={false}
                 enableInteraction={cameraState === "ready"}
-                paused={isClearing}
+                paused={isClearing || burnState === "idle"}
                 fboPausedRef={particlesFboPausedRef}
                 opacityRef={particlesOpacityRef}
                 spreadRef={particlesSpreadRef}
@@ -743,12 +771,14 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
         </div>
       )}
 
-      {/* Stage 1 Selected Loader (Warm Paper Orbital + Rotating Rolling Digits) */}
+      {/* Stage 1 Selected Loader (Warm Paper Orbital + Rotating Rolling Digits + 100% Audio Prompt) */}
       {loaderPhase !== "done" && (
         <IntroLoader
           progress={displayProgress}
+          promptReady={loaderPhase === "prompt" || loaderPhase === "fading"}
           transparentBg
           fadingOut={loaderPhase === "fading"}
+          onAudioPromptAccept={handleAudioPromptAccept}
         />
       )}
 
