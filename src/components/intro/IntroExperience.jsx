@@ -8,6 +8,7 @@ import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { useMediaQuery } from "react-responsive";
 
 import { LoadingContext } from "../LoadingContext";
+import soundManager from "../../utils/soundManager";
 import IntroLoader from "./IntroLoader";
 import EnterButton from "./EnterButton";
 import { PaperBurnPlane } from "./PaperBurnStage";
@@ -514,6 +515,28 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     };
   }, [activeStage3Preset, cameraState, isEnterHovered]);
 
+  // Preload intro-only WAV buffers asynchronously during loading & unload them from RAM once Intro unmounts!
+  useEffect(() => {
+    soundManager.preloadAll([
+      "paperBurn",
+      "particlesWhoosh",
+      "portalExplosion",
+    ]);
+    return () => {
+      soundManager.unload([
+        "paperBurn",
+        "particlesWhoosh",
+        "portalExplosion",
+      ]);
+    };
+  }, []);
+
+  // Release decoded intro WAV buffers from RAM right after deferred Intro teardown finishes
+  useEffect(() => {
+    if (cameraState !== "done") return;
+    soundManager.unload(["paperBurn", "particlesWhoosh", "portalExplosion"]);
+  }, [cameraState]);
+
   // Smooth loading progress synced with staggered Intro WebGL readiness
   useEffect(() => {
     if (loaderPhase !== "loading") return;
@@ -536,6 +559,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
         burnTimer = setTimeout(() => {
           setLoaderPhase("fading");
           setBurnState("burning");
+          soundManager.playEffect("paperBurn");
         }, 280);
       }
     }, 45);
@@ -553,12 +577,20 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   }, [loaderPhase]);
 
   const handleBurnOverlap = useCallback(() => {
-    setCameraState((prev) => (prev === "waiting" ? "curve" : prev));
+    setCameraState((prev) => {
+      if (prev !== "waiting") return prev;
+      soundManager.playEffect("particlesWhoosh");
+      return "curve";
+    });
   }, []);
 
   const handleBurnComplete = useCallback(() => {
-    // Immediate Stage 2 GPU RenderTarget + geometry + shader disposal
+    // Immediate Stage 2 GPU RenderTarget + geometry + shader disposal & smooth paperBurn audio fade-out
     setBurnState("disposed");
+    soundManager.stopEffect(
+      "paperBurn",
+      soundManager.config.paperBurn.fadeOutSec,
+    );
     setCameraState((prev) => (prev === "waiting" ? "curve" : prev));
   }, []);
 
@@ -568,6 +600,8 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
 
   const handleEnterClick = useCallback(() => {
     if (cameraState !== "ready") return;
+    soundManager.unlock();
+    soundManager.playEffect("portalExplosion");
     setIsEnterHovered(false);
     portalProgressRef.current = 0;
     particlesOpacityRef.current = 1;

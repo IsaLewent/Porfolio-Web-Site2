@@ -4,6 +4,8 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { LoadingContext } from "../components/LoadingContext";
+import RollingHoverLink from "../components/RollingHoverLink";
+import soundManager from "../utils/soundManager";
 
 const Navbar = () => {
   const { isLoaded } = useContext(LoadingContext);
@@ -86,6 +88,9 @@ const Navbar = () => {
   useEffect(() => {
     if (!isLoaded) return;
 
+    // Lazily preload Hamburger Slice Whoosh WAV only after Hero wakes (zero Intro loading impact)
+    soundManager.preload("sliceWhoosh");
+
     setShowBurger(true);
     let lastScrollY = window.scrollY;
     let ticking = false;
@@ -115,12 +120,15 @@ const Navbar = () => {
   }, [isLoaded]);
 
   const toggleMenu = () => {
+    soundManager.unlock();
     if (isOpen) {
       tl.current?.reverse();
       iconTl.current?.reverse();
+      soundManager.playSliceWhoosh(false);
     } else {
       tl.current?.play();
       iconTl.current?.play();
+      soundManager.playSliceWhoosh(true);
     }
     setIsopen((prev) => !prev);
   };
@@ -129,6 +137,7 @@ const Navbar = () => {
     if (isOpen) {
       tl.current?.reverse();
       iconTl.current?.reverse();
+      soundManager.playSliceWhoosh(false);
       setIsopen(false);
     }
 
@@ -155,13 +164,14 @@ const Navbar = () => {
         <div className="flex flex-col text-4xl sm:text-5xl gap-y-4 md:text-6xl lg:text-7xl xl:text-8xl">
           {["Home", "Services", "Work", "Contact"].map((section, index) => (
             <div key={section} ref={(el) => (linksRef.current[index] = el)}>
-              <button
-                type="button"
+              <RollingHoverLink
+                as="button"
+                text={section}
+                disabled={!isOpen}
+                onHoverStart={() => soundManager.playButtonHover()}
                 onClick={() => handleNavClick(section)}
-                className="uppercase text-left transition-colors duration-300 cursor-pointer hover:text-white"
-              >
-                {section}
-              </button>
+                className="uppercase text-left"
+              />
             </div>
           ))}
         </div>
@@ -173,9 +183,16 @@ const Navbar = () => {
             <p className="tracking-wider text-white/50 text-sm sm:text-base">
               E-mail
             </p>
-            <p className="text-base sm:text-xl lg:text-2xl lowercase text-white tracking-wider sm:tracking-widest cursor-pointer mt-2 break-all">
-              isalevent1242@gmail.com
-            </p>
+            <div className="mt-2">
+              <RollingHoverLink
+                as="a"
+                href="mailto:isalevent1242@gmail.com"
+                text="isalevent1242@gmail.com"
+                disabled={!isOpen}
+                onHoverStart={() => soundManager.playButtonHover()}
+                className="text-base sm:text-xl lg:text-2xl lowercase text-white tracking-wider sm:tracking-widest"
+              />
+            </div>
           </div>
           <div className="font-light">
             <p className="tracking-wider text-white/50 text-sm sm:text-base">
@@ -183,15 +200,17 @@ const Navbar = () => {
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2">
               {socials.map((social) => (
-                <a
+                <RollingHoverLink
+                  as="a"
                   target="_blank"
                   rel="noreferrer"
                   href={social.href}
                   key={social.name}
-                  className="cursor-pointer hover:text-white text-sm sm:text-base lg:text-xl uppercase tracking-widest transition-colors duration-200"
-                >
-                  {social.name}
-                </a>
+                  text={social.name}
+                  disabled={!isOpen}
+                  onHoverStart={() => soundManager.playButtonHover()}
+                  className="text-sm sm:text-base lg:text-xl uppercase tracking-widest"
+                />
               ))}
             </div>
           </div>
@@ -204,6 +223,11 @@ const Navbar = () => {
         className={`fixed z-[65] flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 transition-[clip-path] duration-300 ${
           isLoaded ? "cursor-pointer pointer-events-auto" : "pointer-events-none"
         }`}
+        onPointerEnter={(e) => {
+          if (isLoaded && e.pointerType !== "touch") {
+            soundManager.playButtonHover();
+          }
+        }}
         onClick={isLoaded ? toggleMenu : undefined}
         onKeyDown={
           isLoaded

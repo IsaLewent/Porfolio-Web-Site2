@@ -7,6 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { useMediaQuery } from "react-responsive";
 import { LoadingContext } from "../components/LoadingContext";
+import soundManager from "../utils/soundManager";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -323,6 +324,7 @@ const Works = () => {
 
   const handleMouseEnter = (index, e) => {
     if (!isDesktopHoverMode) return;
+    soundManager.playButtonHover();
     const wasHidden = currentIndex === null;
     setCurrentIndex(index);
 

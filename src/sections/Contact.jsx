@@ -5,6 +5,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { socials } from "../constants";
 import Marquee from "../components/Marquee";
+import RollingHoverLink from "../components/RollingHoverLink";
+import soundManager from "../utils/soundManager";
 import { useMediaQuery } from "react-responsive";
 import { LoadingContext } from "../components/LoadingContext";
 
@@ -247,31 +249,40 @@ const Contact = () => {
           <div className="social-link will-change-transform">
             <h2>E-mail</h2>
             <div className="w-full h-px my-2.5 bg-white/30" />
-            <p className="text-base min-[400px]:text-lg sm:text-xl tracking-wider sm:tracking-widest lowercase md:text-2xl lg:text-3xl break-all sm:break-normal">
-              isalevent1242@gmail.com
-            </p>
+            <RollingHoverLink
+              as="a"
+              href="mailto:isalevent1242@gmail.com"
+              text="isalevent1242@gmail.com"
+              onHoverStart={() => soundManager.playButtonHover()}
+              className="text-base min-[400px]:text-lg sm:text-xl tracking-wider sm:tracking-widest lowercase md:text-2xl lg:text-3xl text-white"
+            />
           </div>
           <div className="social-link will-change-transform">
             <h2>Phone</h2>
             <div className="w-full h-px my-2.5 bg-white/30" />
-            <p className="text-lg sm:text-xl lowercase md:text-2xl lg:text-3xl">
-              +905332953823
-            </p>
+            <RollingHoverLink
+              as="a"
+              href="tel:+905332953823"
+              text="+905332953823"
+              onHoverStart={() => soundManager.playButtonHover()}
+              className="text-lg sm:text-xl lowercase md:text-2xl lg:text-3xl text-white"
+            />
           </div>
           <div className="social-link will-change-transform">
             <h2>Social Media</h2>
             <div className="w-full h-px my-2.5 bg-white/30" />
             <div className="flex flex-wrap gap-4 sm:gap-6 md:gap-10">
               {socials.map((social) => (
-                <a
+                <RollingHoverLink
+                  as="a"
                   target="_blank"
                   rel="noreferrer"
                   key={social.name}
                   href={social.href}
-                  className="text-sm leading-loose tracking-widest uppercase md:text-base hover:text-white/30 transition-all duration-200"
-                >
-                  {social.name}
-                </a>
+                  text={social.name}
+                  onHoverStart={() => soundManager.playButtonHover()}
+                  className="text-sm leading-loose tracking-widest uppercase md:text-base text-white/85"
+                />
               ))}
             </div>
           </div>

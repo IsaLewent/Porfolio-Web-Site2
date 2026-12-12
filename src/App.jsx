@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
@@ -13,11 +14,18 @@ import Contact from "./sections/Contact";
 import { LoadingProvider } from "./components/LoadingContext";
 import StatsMonitor from "./components/StatsMonitor";
 import IntroExperience from "./components/intro/IntroExperience";
+import soundManager from "./utils/soundManager";
 
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
 const App = () => {
+  // Bind global Web Audio unlock on first gesture + preload tiny 4KB locked buttonHover MP3
+  useEffect(() => {
+    soundManager.bindAutoUnlock();
+    soundManager.preload("buttonHover");
+  }, []);
+
   useGSAP(() => {
     const isTouchDevice =
       ScrollTrigger.isTouch === 1 ||
