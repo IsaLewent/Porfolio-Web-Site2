@@ -77,12 +77,12 @@ export const projects = [
   // },
   {
     id: 1,
-    name: "My First Porfolio Web-Site",
+    name: "My First Portfolio Web-Site",
     description:
       "My personal portfolio site with a futuristic space theme, developed using React + Vite and Tailwind CSS. I combined the 'Astronaut' 3D object, modeled in Blender, with JavaScript to create a dynamic 'hero' area.",
     href: "https://isa-portfolio-2.vercel.app/",
     disabled: false,
-    image: "/assets/projects/Second-portfolio.webp",
+    image: "/assets/projects/second-portfolio.webp",
     frameworks: [
       { id: 1, name: "React" },
       { id: 2, name: "TailwindCSS - Gsap" },
@@ -115,7 +115,7 @@ export const projects = [
     description: "An interactive, cozy 3D isometric web portfolio. Features a custom room modeled and texture-baked in Blender, brought to life with Three.js and Vanilla JavaScript. The design blends 90s retro arcade aesthetics with smooth GSAP animations and a modern Neo-Brutalism UI.",
     href: "https://mia-room-folio.vercel.app/",
     disabled: false,
-    image: "/assets/projects/mia-room-folio.webp.webp",
+    image: "/assets/projects/mia-room-folio.webp",
     frameworks: [
       { id: 1, name: "Vanilla JavaScript" },
       { id: 2, name: "Three.js (WebGL)" },
@@ -149,7 +149,7 @@ export const projects = [
       "An interactive 3D GPGPU tornado and storm simulation built with Three.js, custom GLSL shaders, and Vanilla JavaScript. Features ping-pong FBO compute scaling up to 65K particles, analytical 4D simplex curl-noise turbulence, procedural in-funnel 3D lightning with volumetric wall scattering, and a cinematic GSAP spline camera intro.",
     href: "https://isalevent-particleshurricane.vercel.app/",
     disabled: false,
-    image: "/assets/projects/particles-hurricane.png",
+    image: "/assets/projects/particles-hurricane.webp",
     frameworks: [
       { id: 1, name: "Vanilla JavaScript" },
       { id: 2, name: "Three.js (WebGL)" },

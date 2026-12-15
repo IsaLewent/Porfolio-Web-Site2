@@ -64,9 +64,10 @@ export const PARTICLE_STAGE2_LOCKED = {
 export const PARTICLE_STAGE3_LOCKED = {
   id: 2,
   name: "Güçlü Çekirdek Kilitlenmesi",
-  parallaxX: 0.4,
-  parallaxY: 0.28,
-  parallaxLookOffset: 0.1,
+  // +8% artırılmış 3D fare kamera paralaksı & yörünge rotasyonu
+  parallaxX: 0.432,
+  parallaxY: 0.302,
+  parallaxLookOffset: 0.108,
   parallaxDamp: 5.5,
   hoverContract: 0.21,
   hoverSpeedBoost: 0.95,

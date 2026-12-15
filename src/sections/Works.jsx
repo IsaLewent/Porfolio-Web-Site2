@@ -40,24 +40,45 @@ const Works = () => {
   const containerRef = useRef(null);
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
-  // Lazily prepare Works SplitText ONLY when user scrolls within 180px (never fires during Portal -> Hero!)
+  // Pre-arm Works SplitText during post-Hero idle (2.85s after Hero wake, or 550px ahead if user scrolls early)
+  // so scrolling into Works never hits a synchronous SplitText + ScrollTrigger.refresh freeze on mobile/tablet!
   useEffect(() => {
     if (!isLoaded || isNearViewport || !sectionRef.current) return;
-    if (typeof IntersectionObserver === "undefined") {
+
+    let io = null;
+    let idleId = null;
+    const triggerReady = () => {
       setIsNearViewport(true);
-      return;
+      if (io) io.disconnect();
+    };
+
+    const scheduleIdle = () => {
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(triggerReady, { timeout: 1000 });
+      } else {
+        triggerReady();
+      }
+    };
+
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) triggerReady();
+        },
+        { rootMargin: "550px 0px" },
+      );
+      io.observe(sectionRef.current);
     }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsNearViewport(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: "180px 0px" },
-    );
-    io.observe(sectionRef.current);
-    return () => io.disconnect();
+
+    const idleTimer = setTimeout(scheduleIdle, 5400);
+
+    return () => {
+      clearTimeout(idleTimer);
+      if (idleId && typeof window !== "undefined" && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (io) io.disconnect();
+    };
   }, [isLoaded, isNearViewport]);
 
   useGSAP(
@@ -219,7 +240,8 @@ const Works = () => {
           if (titleSplit) {
             gsap.set(titleSplit.chars, { y: 36, opacity: 0, force3D: true });
           }
-          if (descSplit) {
+          if (descSplit && descEl) {
+            gsap.set(descEl, { opacity: 0 });
             gsap.set(descSplit.words, { y: 18, opacity: 0, force3D: true });
           }
           if (extras.length) {
@@ -229,6 +251,7 @@ const Works = () => {
           itemDataMap.set(item, {
             line,
             titleSplit,
+            descEl,
             descSplit,
             extras,
           });
@@ -275,6 +298,9 @@ const Works = () => {
               }
 
               if (data.descSplit) {
+                if (data.descEl) {
+                  itemTl.set(data.descEl, { opacity: 1 }, "-=0.35");
+                }
                 itemTl.to(
                   data.descSplit.words,
                   {
@@ -311,7 +337,6 @@ const Works = () => {
       document.fonts.ready.then(() => {
         if (isCancelled) return;
         setupAnimations();
-        ScrollTrigger.refresh();
       });
 
       return () => {
@@ -322,6 +347,16 @@ const Works = () => {
     { scope: sectionRef, dependencies: [isNearViewport, isMobile, isDesktopHoverMode] },
   );
 
+  const clampPreviewX = (rawX, containerWidth) => {
+    const previewWidth = previewRef.current?.offsetWidth || 560;
+    const halfW = previewWidth * 0.5;
+    const margin = 24;
+    if (containerWidth <= previewWidth + margin * 2) {
+      return containerWidth * 0.5;
+    }
+    return Math.max(halfW + margin, Math.min(containerWidth - halfW - margin, rawX));
+  };
+
   const handleMouseEnter = (index, e) => {
     if (!isDesktopHoverMode) return;
     soundManager.playButtonHover();
@@ -330,7 +365,7 @@ const Works = () => {
 
     if (wasHidden && previewRef.current && listRef.current && e) {
       const rect = listRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left;
+      const x = clampPreviewX(e.clientX - rect.left, rect.width);
       const y = e.clientY - rect.top;
       mouse.current.x = x;
       mouse.current.y = y;
@@ -392,7 +427,7 @@ const Works = () => {
     if (!isDesktopHoverMode || !moveX.current || !moveY.current) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    mouse.current.x = e.clientX - rect.left;
+    mouse.current.x = clampPreviewX(e.clientX - rect.left, rect.width);
     mouse.current.y = e.clientY - rect.top;
     moveX.current(mouse.current.x);
     moveY.current(mouse.current.y);
@@ -484,7 +519,7 @@ const Works = () => {
 
                 <div className="text-[32px] leading-snug flex justify-between items-center gap-3 section-px group-hover:text-white group-hover:pl-16 group-hover:pr-14 duration-500 transition-all overflow-hidden">
                   <h2 className="project-title">{project.name}</h2>
-                  <span className="project-extra shrink-0 will-change-transform">
+                  <span className="project-extra shrink-0">
                     <Icon
                       icon="jam:arrow-square-up-right-f"
                       className="size-8"
@@ -492,9 +527,9 @@ const Works = () => {
                   </span>
                 </div>
 
-                <div className="project-divider w-full h-0.5 bg-black/80 my-2 will-change-transform" />
+                <div className="project-divider w-full h-0.5 bg-black/80 my-2" />
 
-                <div className="project-extra flex flex-wrap justify-start section-px py-1 gap-x-5 gap-y-1 text-sm leading-relaxed uppercase transition-all duration-500 group-hover:px-16 will-change-transform">
+                <div className="project-extra flex flex-wrap justify-start section-px py-1 gap-x-5 gap-y-1 text-sm leading-relaxed uppercase transition-all duration-500 group-hover:px-16">
                   {project.frameworks.map((framework) => (
                     <p
                       key={framework.id}
@@ -508,14 +543,14 @@ const Works = () => {
             ) : (
               /* Mobile (<640px) stacked card & Tablet / Touch (>=640px) 2-column editorial split showcase */
               <div className="flex flex-col">
-                <div className="project-divider w-full h-0.5 bg-black/80 will-change-transform" />
+                <div className="project-divider w-full h-0.5 bg-black/80" />
                 <div className="section-px py-6 md:py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 md:gap-8">
                   <div className="flex flex-col justify-between flex-1 min-w-0 gap-3">
                     <div className="flex items-start justify-between gap-3 overflow-hidden">
-                      <h2 className="project-title text-[20px] sm:text-[26px] md:text-[30px] leading-snug font-light">
+                      <h2 className="project-title text-[20px] sm:text-[24px] md:text-[26px] leading-snug font-light break-normal">
                         {project.name}
                       </h2>
-                      <span className="project-extra shrink-0 mt-1 will-change-transform">
+                      <span className="project-extra shrink-0 mt-1">
                         <Icon
                           icon="jam:arrow-square-up-right-f"
                           className={`size-6 sm:size-7 transition-transform duration-300 ${
@@ -531,7 +566,7 @@ const Works = () => {
                       {project.description}
                     </p>
 
-                    <div className="project-extra flex flex-wrap justify-start gap-x-4 gap-y-1 text-xs md:text-sm leading-relaxed uppercase text-black/85 will-change-transform">
+                    <div className="project-extra flex flex-wrap justify-start gap-x-4 gap-y-1 text-xs md:text-sm leading-relaxed uppercase text-black/85">
                       {project.frameworks.map((framework) => (
                         <p key={framework.id} className="whitespace-nowrap">
                           {framework.name}
@@ -541,13 +576,13 @@ const Works = () => {
                   </div>
 
                   {/* Always-visible 16:9 project artwork on Phones (full width) & Tablets (editorial side card) */}
-                  <div className="project-extra w-full sm:w-[270px] md:w-[340px] lg:w-[400px] shrink-0 will-change-transform">
+                  <div className="project-extra w-full sm:w-[270px] md:w-[340px] lg:w-[400px] shrink-0">
                     <div className="w-full aspect-video overflow-hidden rounded-xl border border-black/15 shadow-sm bg-black/5">
                       <img
                         src={project.image}
                         alt={project.name}
-                        loading="lazy"
-                        decoding="async"
+                        loading="eager"
+                        decoding="sync"
                         className="object-cover object-top w-full h-full brightness-95 transition-transform duration-500 group-active:scale-[1.02]"
                       />
                     </div>
@@ -558,21 +593,21 @@ const Works = () => {
           </div>
         ))}
 
-        {/* Desktop floating preview image (only mounted on mouse/hover desktops) */}
+        {/* Desktop floating preview image (all 5 pre-decoded WebPs kept hot via opacity layers for 0ms instant hover) */}
         {isDesktopHoverMode && (
           <div
             ref={previewRef}
-            className="absolute top-0 left-0 z-30 overflow-hidden lg:w-[560px] xl:w-[720px] aspect-video rounded-2xl border border-black/15 shadow-2xl pointer-events-none block opacity-0 scale-0 will-change-transform"
+            className="absolute top-0 left-0 z-30 overflow-hidden lg:w-[560px] xl:w-[720px] aspect-video rounded-2xl border border-black/15 shadow-2xl pointer-events-none block opacity-0 scale-0 bg-black will-change-transform"
           >
             {projects.map((project, idx) => (
               <img
                 key={project.id}
                 src={project.image}
                 alt={project.name}
-                loading="lazy"
-                decoding="async"
-                className={`object-cover w-full h-full ${
-                  currentIndex === idx ? "block" : "hidden"
+                loading="eager"
+                decoding="sync"
+                className={`absolute inset-0 object-cover w-full h-full transition-opacity duration-150 ${
+                  currentIndex === idx ? "opacity-100" : "opacity-0"
                 }`}
               />
             ))}

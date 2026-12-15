@@ -181,7 +181,7 @@ export const EnterButton = ({
       onPointerLeave={handlePointerLeave}
       onFocus={handleFocus}
       onBlur={handleBlur}
-      className={`relative isolate inline-flex items-center justify-center overflow-hidden rounded-full border border-primary/45 bg-[#080807]/85 font-amiamie uppercase select-none cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050505] min-h-[46px] sm:min-h-[50px] md:min-h-[54px] min-w-[148px] sm:min-w-[172px] md:min-w-[192px] px-7 sm:px-9 md:px-11 py-3 sm:py-3.5 text-xs sm:text-[13px] md:text-sm transition-transform duration-200 will-change-transform ${
+      className={`relative isolate inline-flex items-center justify-center overflow-hidden rounded-full border border-primary/45 bg-[#080807]/85 font-amiamie uppercase select-none cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050505] min-h-[40px] sm:min-h-[43px] md:min-h-[46px] min-w-[128px] sm:min-w-[146px] md:min-w-[162px] px-5 sm:px-7 md:px-8 py-2 sm:py-2.5 text-[11px] sm:text-xs md:text-[13px] transition-transform duration-200 will-change-transform ${
         ready ? "pointer-events-auto" : "pointer-events-none"
       } ${className}`}
       style={{ WebkitTapHighlightColor: "transparent" }}
@@ -202,13 +202,13 @@ export const EnterButton = ({
       >
         <span
           ref={leftStarRef}
-          className="inline-block text-[10px] sm:text-[11px] leading-none text-gold shrink-0 will-change-transform"
+          className="inline-block text-[9px] sm:text-[10px] leading-none text-gold shrink-0 will-change-transform"
         >
           ✦
         </span>
 
         <span
-          className="inline-flex items-center justify-center gap-[0.30em] sm:gap-[0.36em]"
+          className="inline-flex items-center justify-center gap-[0.26em] sm:gap-[0.30em]"
           style={{ perspective: "320px" }}
         >
           {chars.map((char, idx) => (
@@ -238,7 +238,7 @@ export const EnterButton = ({
 
         <span
           ref={rightStarRef}
-          className="inline-block text-[10px] sm:text-[11px] leading-none text-gold shrink-0 will-change-transform"
+          className="inline-block text-[9px] sm:text-[10px] leading-none text-gold shrink-0 will-change-transform"
         >
           ✦
         </span>

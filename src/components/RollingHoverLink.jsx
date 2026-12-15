@@ -174,6 +174,7 @@ const RollingHoverLink = ({
   return (
     <Component
       ref={rootRef}
+      aria-label={text}
       {...elementProps}
       {...rest}
       onPointerEnter={handlePointerEnter}

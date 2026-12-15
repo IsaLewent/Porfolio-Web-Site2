@@ -31,6 +31,29 @@ const StatsMonitor = () => {
       return s;
     });
 
+    // Prime stats.js panels so p.update() measures genuine full frame-to-frame MS (JS + GSAP + WebGL + Paint)
+    for (const p of panels) p.begin();
+
+    // Lightweight production/dev path: ONLY update stats.js widget (0 array growth, 0 .sort(),
+    // 0 getElementsByTagName("*"), 0 gsap tree walk, 0 JSON.stringify GC pauses every 350ms!).
+    if (!isBenchMode) {
+      let lightRafId;
+      const lightLoop = () => {
+        for (const p of panels) p.update();
+        lightRafId = requestAnimationFrame(lightLoop);
+      };
+      lightRafId = requestAnimationFrame(lightLoop);
+
+      return () => {
+        cancelAnimationFrame(lightRafId);
+        for (const p of panels) {
+          if (p.dom && p.dom.parentNode) {
+            p.dom.parentNode.removeChild(p.dom);
+          }
+        }
+      };
+    }
+
     let rafId;
     let lastTime = performance.now();
     let frameTimes = [];
@@ -142,9 +165,6 @@ const StatsMonitor = () => {
       }
     };
 
-    // Prime stats.js panels so p.update() measures genuine full frame-to-frame MS (JS + GSAP + WebGL + Paint)
-    for (const p of panels) p.begin();
-
     const loop = () => {
       for (const p of panels) p.update();
       const now = performance.now();
@@ -184,7 +204,7 @@ const StatsMonitor = () => {
         }
       }
     };
-  }, [isEnabled, hasQueryFlag]);
+  }, [isEnabled, hasQueryFlag, isBenchMode]);
 
   if (!isEnabled) return null;
 

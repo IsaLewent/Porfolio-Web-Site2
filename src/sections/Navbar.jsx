@@ -88,9 +88,6 @@ const Navbar = () => {
   useEffect(() => {
     if (!isLoaded) return;
 
-    // Lazily preload Hamburger Slice Whoosh WAV only after Hero wakes (zero Intro loading impact)
-    soundManager.preload("sliceWhoosh");
-
     setShowBurger(true);
     let lastScrollY = window.scrollY;
     let ticking = false;
@@ -116,7 +113,9 @@ const Navbar = () => {
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, [isLoaded]);
 
   const toggleMenu = () => {
@@ -124,11 +123,9 @@ const Navbar = () => {
     if (isOpen) {
       tl.current?.reverse();
       iconTl.current?.reverse();
-      soundManager.playSliceWhoosh(false);
     } else {
       tl.current?.play();
       iconTl.current?.play();
-      soundManager.playSliceWhoosh(true);
     }
     setIsopen((prev) => !prev);
   };
@@ -137,7 +134,6 @@ const Navbar = () => {
     if (isOpen) {
       tl.current?.reverse();
       iconTl.current?.reverse();
-      soundManager.playSliceWhoosh(false);
       setIsopen(false);
     }
 
@@ -157,11 +153,11 @@ const Navbar = () => {
       <nav
         ref={navRef}
         aria-hidden={!isOpen}
-        className={`fixed inset-0 top-0 left-0 z-[60] flex flex-col justify-between w-full h-dvh section-px bg-black uppercase text-white/80 py-20 sm:py-24 md:py-28 gap-y-8 md:w-3/5 md:left-2/5 lg:w-1/2 lg:left-1/2 overflow-y-auto overflow-x-hidden overscroll-contain will-change-transform ${
+        className={`fixed inset-0 top-0 left-0 z-[60] flex flex-col justify-between w-full h-dvh section-px bg-black uppercase text-white/80 py-14 sm:py-16 md:py-20 gap-y-6 md:w-3/5 md:left-2/5 lg:w-1/2 lg:left-1/2 overflow-y-auto overflow-x-hidden overscroll-contain will-change-transform ${
           isOpen ? "pointer-events-auto" : "pointer-events-none"
         }`}
       >
-        <div className="flex flex-col text-4xl sm:text-5xl gap-y-4 md:text-6xl lg:text-7xl xl:text-8xl">
+        <div className="flex flex-col text-4xl sm:text-5xl gap-y-3 md:text-5xl lg:text-6xl xl:text-7xl">
           {["Home", "Services", "Work", "Contact"].map((section, index) => (
             <div key={section} ref={(el) => (linksRef.current[index] = el)}>
               <RollingHoverLink
@@ -220,7 +216,7 @@ const Navbar = () => {
         role="button"
         tabIndex={isLoaded ? 0 : -1}
         aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
-        className={`fixed z-[65] flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 transition-[clip-path] duration-300 ${
+        className={`fixed z-[65] flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 transition-[transform,opacity] duration-300 ease-out will-change-transform ${
           isLoaded ? "cursor-pointer pointer-events-auto" : "pointer-events-none"
         }`}
         onPointerEnter={(e) => {
@@ -241,8 +237,8 @@ const Navbar = () => {
         }
         style={
           isLoaded && (showBurger || isOpen)
-            ? { clipPath: "circle(50% at 50% 50%)" }
-            : { clipPath: "circle(0% at 50% 50%)" }
+            ? { transform: "scale(1)", opacity: 1 }
+            : { transform: "scale(0)", opacity: 0 }
         }
       >
         <span

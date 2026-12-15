@@ -1,16 +1,15 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import Marquee from "../components/Marquee";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useMediaQuery } from "react-responsive";
-import { LoadingContext } from "../components/LoadingContext";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const items = [
-  "Inovation",
+  "Innovation",
   "Precision",
   "Trust",
   "Creativity",
@@ -29,77 +28,53 @@ const items2 = [
 ];
 
 const ContactSummary = () => {
-  const { isLoaded } = useContext(LoadingContext);
-  const [isNearViewport, setIsNearViewport] = useState(false);
   const containerRef = useRef(null);
   const paragraphRef = useRef(null);
-  const tlRef = useRef(null);
-  const isMobile = useMediaQuery({ maxWidth: 768 });
+  const isCompact = useMediaQuery({ maxWidth: 1023 });
 
-  useEffect(() => {
-    if (!isLoaded || isNearViewport || !containerRef.current) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setIsNearViewport(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsNearViewport(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: "240px 0px" },
-    );
-    io.observe(containerRef.current);
-    return () => io.disconnect();
-  }, [isLoaded, isNearViewport]);
-
-  // Register pinned ScrollTrigger height cleanly with anticipatePin (zero frame-0 SplitText!)
-  useGSAP(
-    () => {
-      if (!containerRef.current) return;
-
-      tlRef.current = gsap.timeline({
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: "center center",
-          end: isMobile ? "+=420" : "+=650",
-          pin: true,
-          pinSpacing: true,
-          anticipatePin: 1,
-          scrub: 0.7,
-        },
-      });
-    },
-    {
-      dependencies: [isMobile],
-      scope: containerRef,
-    },
-  );
-
-  // Lazily split characters ONLY when user scrolls within 650px of ContactSummary
+  // Eagerly register pinned ScrollTrigger on mount (NOT mid-scroll!) so ScrollSmoother and pinSpacing
+  // stay 100% pixel-accurate. On phone/tablet (<1024px), animate words (9 layers vs 58 chars) to eliminate
+  // mobile GPU compositing stutter during pinned touch scroll on iPhone 7 & Android Tablets!
   useGSAP(
     (_, contextSafe) => {
-      if (!isNearViewport || !paragraphRef.current || !tlRef.current) return;
+      if (!containerRef.current || !paragraphRef.current) return;
 
       let isCancelled = false;
       let split = null;
 
       const setup = contextSafe(() => {
-        if (isCancelled || !paragraphRef.current || !tlRef.current) return;
+        if (isCancelled || !containerRef.current || !paragraphRef.current)
+          return;
 
-        split = new SplitText(paragraphRef.current, { type: "words, chars" });
+        split = new SplitText(paragraphRef.current, {
+          type: isCompact ? "words" : "words, chars",
+        });
+        const targets = isCompact ? split.words : split.chars;
 
-        tlRef.current.from(split.chars, {
-          y: 70,
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: containerRef.current,
+            start: "top top",
+            end: isCompact ? "+=420" : "+=640",
+            pin: true,
+            pinSpacing: true,
+            anticipatePin: 1,
+            scrub: isCompact ? 0.45 : 0.65,
+            invalidateOnRefresh: true,
+          },
+        });
+
+        tl.from(targets, {
+          y: isCompact ? 42 : 64,
           opacity: 0,
-          rotate: 4,
-          duration: 0.6,
-          stagger: 0.02,
+          rotate: isCompact ? 2 : 3.5,
+          duration: 0.65,
+          stagger: isCompact ? 0.06 : 0.018,
           ease: "power2.out",
           force3D: true,
-        }).to({}, { duration: 0.2 });
+        }).to({}, { duration: 0.25 });
+
+        ScrollTrigger.refresh();
       });
 
       document.fonts.ready.then(setup);
@@ -110,15 +85,16 @@ const ContactSummary = () => {
       };
     },
     {
-      dependencies: [isNearViewport, isMobile],
+      dependencies: [isCompact],
       scope: containerRef,
     },
   );
 
   return (
     <section
+      id="contact-summary"
       ref={containerRef}
-      className="flex flex-col items-center justify-center min-h-screen gap-y-12 md:gap-y-16 lg:gap-y-24 py-12 md:py-16 lg:py-20 overflow-hidden"
+      className="relative flex flex-col items-center justify-between h-dvh min-h-[560px] gap-y-6 md:gap-y-10 lg:gap-y-14 py-8 md:py-12 lg:py-16 overflow-hidden"
     >
       <Marquee items={items} reverse={false} />
 

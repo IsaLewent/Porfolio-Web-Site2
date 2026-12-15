@@ -7,6 +7,7 @@
 
 export const SOUND_PATHS = {
   buttonHover: "/sounds/hoverSounds/buttonHoverSound.mp3",
+  enterHover: "/sounds/hoverSounds/enterHoverSound.wav",
   paperBurn: "/sounds/otherSounds/paperBurnSound.wav",
   particlesWhoosh: "/sounds/otherSounds/particlesSceneWhooshSound.wav",
   portalExplosion: "/sounds/otherSounds/portalExplosionSound.wav",
@@ -55,6 +56,15 @@ export const DEFAULT_SOUND_CONFIG = {
     fadeInSec: 0.02,
     fadeOutSec: 0.0,
   },
+  // Kilitlenen Adım 2: Masaüstü ENTER Hover Parçacık Döngüsü (Kinetik Kıvılcım Sağanağı · 5.8s)
+  // Kullanıcı ayarı: master 0.32 × vol 0.16 = 0.0512 etkin kazanç -> site geneli master 0.60 korunarak vol 0.085 ile birebir eşitlendi!
+  enterHover: {
+    volume: 0.085,
+    playbackRate: 1.07,
+    filterHz: 3400,
+    fadeInSec: 1.16,
+    fadeOutSec: 1.36,
+  },
 };
 
 class SoundManager {
@@ -66,6 +76,8 @@ class SoundManager {
     this.lastPlayedAt = new Map();
     this.activeVoices = new Map();
     this.activeNodes = new Map();
+    this.enterHoverVoice = null;
+    this.fadingEnterVoices = new Set();
     this.unlockListenersBound = false;
     this.stateListeners = new Set();
 
@@ -81,6 +93,7 @@ class SoundManager {
       particlesWhoosh: { ...DEFAULT_SOUND_CONFIG.particlesWhoosh },
       portalExplosion: { ...DEFAULT_SOUND_CONFIG.portalExplosion },
       sliceWhoosh: { ...DEFAULT_SOUND_CONFIG.sliceWhoosh },
+      enterHover: { ...DEFAULT_SOUND_CONFIG.enterHover },
     };
   }
 
@@ -125,6 +138,7 @@ class SoundManager {
       unlocked: Boolean(this.ctx && this.ctx.state === "running"),
       buttonHoverLoaded: this.buffers.has("buttonHover"),
       loadedKeys: Array.from(this.buffers.keys()),
+      enterHoverActive: Boolean(this.enterHoverVoice),
       enabled: this.config.enabled,
     };
   }
@@ -207,6 +221,9 @@ class SoundManager {
   unload(keys = []) {
     keys.forEach((key) => {
       this.stopEffect(key, 0.05);
+      if (key === "enterHover") {
+        this.stopEnterHoverLoop(0.05, true);
+      }
       this.buffers.delete(key);
       this.loadingPromises.delete(key);
       this.lastPlayedAt.delete(key);
@@ -259,6 +276,7 @@ class SoundManager {
     Array.from(this.activeNodes.keys()).forEach((key) =>
       this.stopEffect(key, fadeOutSec),
     );
+    this.stopEnterHoverLoop(fadeOutSec);
   }
 
   /**
@@ -461,6 +479,130 @@ class SoundManager {
       delayMs: 0,
       waitForUnlock: true,
     });
+  }
+
+  /**
+   * Kilitlenen Masaüstü ENTER Hover Parçacık Döngüsü (Kinetik Kıvılcım Sağanağı · 5.8s):
+   * - BufferSource (loop: true) -> BiquadFilter (yumuşak açılan 3400Hz lowpass) -> Gain -> masterGain
+   * - Hızlı ardışık hover-in/out girişimlerinde birikme olmaz; eski fading sesler hızla söndürülür
+   * - Hover bırakılınca 1.36s pürüzsüz sönümlenir ve tüm düğümler disconnect() ile bellekten temizlenir.
+   */
+  startEnterHoverLoop() {
+    if (!this.config.enabled) return false;
+    const ctx = this._ensureContext();
+    if (!ctx || ctx.state !== "running") return false;
+
+    const buffer = this.buffers.get("enterHover");
+    if (!buffer) {
+      this.preload("enterHover");
+      return false;
+    }
+
+    // Stop any previous active or lingering fading enterHover voice swiftly (prevents voice pile-up!)
+    if (this.enterHoverVoice || this.fadingEnterVoices.size > 0) {
+      this.stopEnterHoverLoop(0.12, true);
+    }
+
+    const cfg = this.config.enterHover;
+    const now = ctx.currentTime;
+    const fadeIn = Math.max(0.04, cfg.fadeInSec);
+    const targetVol = Math.max(0.001, Math.min(1.5, cfg.volume));
+    const targetHz = Math.max(400, Math.min(18000, cfg.filterHz));
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.playbackRate.setValueAtTime(
+      Math.max(0.5, Math.min(1.8, cfg.playbackRate)),
+      now,
+    );
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.setValueAtTime(0.75, now);
+    filter.frequency.setValueAtTime(Math.max(350, targetHz * 0.45), now);
+    filter.frequency.exponentialRampToValueAtTime(targetHz, now + fadeIn * 1.15);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(targetVol, now + fadeIn);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    const voice = { source, filter, gain };
+    source.onended = () => {
+      this.fadingEnterVoices.delete(voice);
+      try {
+        source.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      } catch {
+        // Already disconnected
+      }
+      if (this.enterHoverVoice === voice) {
+        this.enterHoverVoice = null;
+        this._notifyState();
+      }
+    };
+
+    source.start(now);
+    this.enterHoverVoice = voice;
+    this._notifyState();
+    return true;
+  }
+
+  _rampStopEnterVoice(voice, fadeOutSec) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const fadeOut = Math.max(0.04, fadeOutSec);
+    const now = ctx.currentTime;
+    this.fadingEnterVoices.add(voice);
+    try {
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setValueAtTime(
+        Math.max(0.0001, voice.gain.gain.value),
+        now,
+      );
+      // Logarithmic exponential fade-out feels natural and smooth to human hearing (zero abrupt cutoff!)
+      voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeOut);
+      voice.filter.frequency.cancelScheduledValues(now);
+      voice.filter.frequency.setValueAtTime(
+        Math.max(350, voice.filter.frequency.value),
+        now,
+      );
+      voice.filter.frequency.exponentialRampToValueAtTime(
+        Math.max(280, voice.filter.frequency.value * 0.35),
+        now + fadeOut,
+      );
+      voice.source.stop(now + fadeOut + 0.04);
+    } catch {
+      this.fadingEnterVoices.delete(voice);
+      try {
+        voice.source.disconnect();
+        voice.filter.disconnect();
+        voice.gain.disconnect();
+      } catch {
+        // Ignore cleanup edge case
+      }
+    }
+  }
+
+  stopEnterHoverLoop(customFadeOutSec, flushFading = false) {
+    const fadeOut = customFadeOutSec ?? this.config.enterHover.fadeOutSec;
+
+    if (flushFading && this.fadingEnterVoices.size > 0) {
+      Array.from(this.fadingEnterVoices).forEach((v) =>
+        this._rampStopEnterVoice(v, fadeOut),
+      );
+    }
+
+    const voice = this.enterHoverVoice;
+    if (!voice) return;
+    this.enterHoverVoice = null;
+    this._notifyState();
+    this._rampStopEnterVoice(voice, fadeOut);
   }
 }
 

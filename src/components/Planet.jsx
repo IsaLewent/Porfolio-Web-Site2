@@ -5,28 +5,36 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { LoadingContext } from "./LoadingContext";
 
-export function Planet(props) {
-  const { isLoaded } = useContext(LoadingContext);
+export function Planet({ autoStartHero = false, ...props }) {
+  const { assetsReady, isLoaded, introBlocking } = useContext(LoadingContext);
   const shapePlanet = useRef(null);
   const sephereRef = useRef(null);
   const ringRef = useRef(null);
   const { nodes, materials } = useGLTF("/models/Planet.glb");
 
-  // Optimize materials for mobile GPUs; keep Planet at y=0 while hidden behind LoaderOverlay
-  // so GpuWarmup rasterizes real screen tiles & warms fragment shaders/mipmaps before the drop!
+  const shouldDrop = isLoaded && (autoStartHero || !introBlocking);
+
+  // Optimize materials for mobile GPUs WITHOUT needlessly invalidating compiled shaders
+  // if Planet.glb already specifies FrontSide.
   useEffect(() => {
     Object.values(materials).forEach((mat) => {
-      if (mat) {
+      if (mat && mat.side !== THREE.FrontSide) {
         mat.side = THREE.FrontSide;
         mat.needsUpdate = true;
       }
     });
   }, [materials]);
 
+  useEffect(() => {
+    if (assetsReady && !shouldDrop && shapePlanet.current) {
+      shapePlanet.current.position.y = 5;
+    }
+  }, [assetsReady, shouldDrop]);
+
   useGSAP(
     () => {
       if (
-        !isLoaded ||
+        !shouldDrop ||
         !shapePlanet.current ||
         !sephereRef.current ||
         !ringRef.current
@@ -78,11 +86,11 @@ export function Planet(props) {
 
       return () => tl.kill();
     },
-    { dependencies: [isLoaded] },
+    { dependencies: [shouldDrop] },
   );
 
   return (
-    <group ref={shapePlanet} {...props} dispose={null}>
+    <group ref={shapePlanet} name="hero-planet" {...props} dispose={null}>
       <group ref={sephereRef}>
         <mesh
           frustumCulled={false}

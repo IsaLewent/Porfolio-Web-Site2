@@ -13,12 +13,12 @@ import { LoadingContext } from "../components/LoadingContext";
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const marqueeItems = [
-  "Just imagin , I code",
-  "Just imagin , I code",
-  "Just imagin , I code",
-  "Just imagin , I code",
-  "Just imagin , I code",
-  "Just imagin , I code",
+  "Just imagine, I code",
+  "Just imagine, I code",
+  "Just imagine, I code",
+  "Just imagine, I code",
+  "Just imagine, I code",
+  "Just imagine, I code",
 ];
 
 const Contact = () => {
@@ -32,33 +32,50 @@ const Contact = () => {
   const borderRef = useRef(null);
   const isMobile = useMediaQuery({ maxWidth: "768px" });
   const text = isMobile
-    ? `Got a questions,\n how or project Idea ?
-  we'd love to hear from 
-  you and discuss further!`
-    : `Got a questions, how or project Idea ?
-  we'd love to hear from 
-  you and discuss further!`;
+    ? `Got a question\n or project idea?\n We'd love to hear from\n you and discuss further!`
+    : `Got a question or project idea?\n We'd love to hear from\n you and discuss further!`;
 
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
-  // Lazily initialize Contact SplitText & ScrollTriggers ONLY when user scrolls within 550px
+  // Pre-arm Contact SplitText during post-Hero idle (3.25s after Hero wake, or 550px ahead if user scrolls early)
+  // so leaving ContactSummary never triggers a mid-scroll reflow freeze on iPhone 7 / Android Tablet!
   useEffect(() => {
     if (!isLoaded || isNearViewport || !sectionRef.current) return;
-    if (typeof IntersectionObserver === "undefined") {
+
+    let io = null;
+    let idleId = null;
+    const triggerReady = () => {
       setIsNearViewport(true);
-      return;
+      if (io) io.disconnect();
+    };
+
+    const scheduleIdle = () => {
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(triggerReady, { timeout: 1000 });
+      } else {
+        triggerReady();
+      }
+    };
+
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) triggerReady();
+        },
+        { rootMargin: "550px 0px" },
+      );
+      io.observe(sectionRef.current);
     }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsNearViewport(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: "180px 0px" },
-    );
-    io.observe(sectionRef.current);
-    return () => io.disconnect();
+
+    const idleTimer = setTimeout(scheduleIdle, 6100);
+
+    return () => {
+      clearTimeout(idleTimer);
+      if (idleId && typeof window !== "undefined" && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (io) io.disconnect();
+    };
   }, [isLoaded, isNearViewport]);
 
   useGSAP(
@@ -184,7 +201,6 @@ const Contact = () => {
       document.fonts.ready.then(() => {
         if (isCancelled) return;
         setupSplit();
-        ScrollTrigger.refresh();
       });
 
       return () => {

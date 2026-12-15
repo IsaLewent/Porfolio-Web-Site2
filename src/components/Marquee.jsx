@@ -127,14 +127,20 @@ const Marquee = ({
     if (!el) return;
 
     let isVisible = false;
+    let isCancelled = false;
     let resetCall = null;
     let tl = null;
     let obs = null;
+    let idleId = null;
 
-    // Lazily create horizontalLoop & wheel/touch Observer ONLY when Marquee approaches viewport:
-    // eliminates 3 frame-0 layout reflows and 3 global scroll listeners during Hero/Services/Works!
+    const isCoarsePointer =
+      typeof window !== "undefined" &&
+      window.matchMedia("(pointer: coarse)").matches;
+
+    // Pre-initialize horizontalLoop in paused state during idle so scrolling near Marquee
+    // NEVER triggers synchronous offsetLeft/offsetWidth layout thrash mid-scroll!
     const ensureInitialized = () => {
-      if (tl) return;
+      if (tl || isCancelled) return;
       tl = horizontalLoop(itemsRef.current, {
         repeat: -1,
         paddingRight: 30,
@@ -142,34 +148,56 @@ const Marquee = ({
         paused: true,
       });
 
-      obs = Observer.create({
-        type: "wheel,touch",
-        passive: true,
-        onChangeY(self) {
-          if (!isVisible || !tl) return;
-          let factor = 2.5;
-          if ((!reverse && self.deltaY < 0) || (reverse && self.deltaY > 0)) {
-            factor *= -1;
-          }
-          gsap.to(tl, {
-            timeScale: factor * 2.5,
-            duration: 0.2,
-            ease: "none",
-            overwrite: true,
-          });
-          if (resetCall) resetCall.kill();
-          resetCall = gsap.delayedCall(0.25, () => {
+      // Keep wheel-reactive speed boost strictly on desktop fine-pointer devices;
+      // on phones/tablets skip per-touch-frame Observer tween churn so touch scroll stays 60fps!
+      if (!isCoarsePointer) {
+        let lastBurstAt = 0;
+        obs = Observer.create({
+          type: "wheel",
+          passive: true,
+          onChangeY(self) {
             if (!isVisible || !tl) return;
+            const now = performance.now();
+            if (now - lastBurstAt < 75) return;
+            lastBurstAt = now;
+
+            let factor = 2.5;
+            if ((!reverse && self.deltaY < 0) || (reverse && self.deltaY > 0)) {
+              factor *= -1;
+            }
             gsap.to(tl, {
-              timeScale: factor / 2.5,
-              duration: 0.8,
+              timeScale: factor * 2.5,
+              duration: 0.2,
               ease: "none",
               overwrite: true,
             });
-          });
-        },
-      });
+            if (resetCall) resetCall.kill();
+            resetCall = gsap.delayedCall(0.25, () => {
+              if (!isVisible || !tl) return;
+              gsap.to(tl, {
+                timeScale: factor / 2.5,
+                duration: 0.8,
+                ease: "none",
+                overwrite: true,
+              });
+            });
+          },
+        });
+      }
     };
+
+    const scheduleWarmup = () => {
+      if (isCancelled || tl) return;
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(ensureInitialized, { timeout: 1500 });
+      } else {
+        ensureInitialized();
+      }
+    };
+
+    const warmTimer = setTimeout(() => {
+      document.fonts.ready.then(scheduleWarmup);
+    }, 1800);
 
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -177,7 +205,7 @@ const Marquee = ({
         if (isVisible) {
           ensureInitialized();
           obs?.enable();
-          reverse ? tl.reverse() : tl.play();
+          reverse ? tl?.reverse() : tl?.play();
         } else {
           tl?.pause();
           obs?.disable();
@@ -188,6 +216,11 @@ const Marquee = ({
     io.observe(el);
 
     return () => {
+      isCancelled = true;
+      clearTimeout(warmTimer);
+      if (idleId && typeof window !== "undefined" && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
       if (resetCall) resetCall.kill();
       obs?.kill();
       io.disconnect();

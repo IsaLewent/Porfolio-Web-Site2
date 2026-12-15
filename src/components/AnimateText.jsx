@@ -53,6 +53,7 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
     let isCancelled = false;
     let localSplit = null;
     let tl = null;
+    let revertCall = null;
 
     const runAnimation = () => {
       if (isCancelled || !containerRef.current) return;
@@ -73,6 +74,14 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
         localSplit = activeSplit;
       }
 
+      const doRevert = () => {
+        if (activeSplit) {
+          activeSplit.revert();
+          if (splitRef.current === activeSplit) splitRef.current = null;
+          if (localSplit === activeSplit) localSplit = null;
+        }
+      };
+
       tl = gsap.timeline({
         scrollTrigger: withScrollTrigger
           ? {
@@ -82,10 +91,11 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
             }
           : undefined,
         onComplete: () => {
-          if (activeSplit) {
-            activeSplit.revert();
-            if (splitRef.current === activeSplit) splitRef.current = null;
-            if (localSplit === activeSplit) localSplit = null;
+          // For Hero, defer SplitText DOM revert until after the 2.2s Planet drop & Intro unmount (zero mid-drop reflow!)
+          if (!withScrollTrigger) {
+            revertCall = gsap.delayedCall(2.0, doRevert);
+          } else {
+            doRevert();
           }
         },
       });
@@ -112,6 +122,7 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
 
     return () => {
       isCancelled = true;
+      if (revertCall) revertCall.kill();
       if (tl) tl.kill();
       if (localSplit) localSplit.revert();
     };

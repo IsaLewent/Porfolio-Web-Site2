@@ -26,41 +26,43 @@ const Services = () => {
   const containerRef = useRef(null);
   const lines = text.split("\n").filter((line) => line.trim() !== "");
 
-  // Lazily prepare SplitText ONLY once user scrolls close to Services (160px margin, armed after Hero entrance or on first scroll)
-  // so Services NEVER runs SplitText / ScrollTrigger.refresh mid-portal!
+  // Pre-arm Services SplitText during post-Hero idle (2.4s after Hero wake, or 500px ahead if user scrolls early)
+  // so SplitText NEVER fires right as the user scrolls onto Services on iPhone 7 / Android Tablet!
   useEffect(() => {
     if (!isLoaded || isNearViewport || !sectionRef.current) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setIsNearViewport(true);
-      return;
-    }
 
     let io = null;
-    const armObserver = () => {
-      if (io || !sectionRef.current) return;
+    let idleId = null;
+    const triggerReady = () => {
+      setIsNearViewport(true);
+      if (io) io.disconnect();
+    };
+
+    const scheduleIdle = () => {
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(triggerReady, { timeout: 1000 });
+      } else {
+        triggerReady();
+      }
+    };
+
+    if (typeof IntersectionObserver !== "undefined") {
       io = new IntersectionObserver(
         ([entry]) => {
-          if (entry.isIntersecting) {
-            setIsNearViewport(true);
-            io.disconnect();
-          }
+          if (entry.isIntersecting) triggerReady();
         },
-        { rootMargin: "160px 0px" },
+        { rootMargin: "500px 0px" },
       );
       io.observe(sectionRef.current);
-    };
+    }
 
-    const onFirstScroll = () => {
-      armObserver();
-      window.removeEventListener("scroll", onFirstScroll);
-    };
-
-    const armTimer = setTimeout(armObserver, 2200);
-    window.addEventListener("scroll", onFirstScroll, { passive: true });
+    const idleTimer = setTimeout(scheduleIdle, 4700);
 
     return () => {
-      clearTimeout(armTimer);
-      window.removeEventListener("scroll", onFirstScroll);
+      clearTimeout(idleTimer);
+      if (idleId && typeof window !== "undefined" && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
       if (io) io.disconnect();
     };
   }, [isLoaded, isNearViewport]);
@@ -302,7 +304,6 @@ const Services = () => {
       document.fonts.ready.then(() => {
         if (isCancelled) return;
         setupAnimations();
-        ScrollTrigger.refresh();
       });
 
       return () => {
@@ -373,7 +374,7 @@ const Services = () => {
           id={`serviceSection-${index}`}
           className="text-white bg-black"
         >
-          <div className="services-border border-t-2 border-white w-full will-change-transform" />
+          <div className="services-border border-t-2 border-white w-full" />
           <div className="flex items-center justify-between section-px py-8 md:py-10 lg:py-12 gap-4 font-light">
             <div className="flex flex-col gap-4 md:gap-5 lg:gap-6 w-full">
               <h2 className="services-title text-2xl md:text-3xl lg:text-4xl overflow-hidden">

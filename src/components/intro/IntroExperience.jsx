@@ -8,6 +8,8 @@ import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { useMediaQuery } from "react-responsive";
 
 import { LoadingContext } from "../LoadingContext";
+import { projects } from "../../constants";
+import preloadProjectImages from "../../utils/preloadProjectImages";
 import soundManager from "../../utils/soundManager";
 import IntroLoader from "./IntroLoader";
 import EnterButton from "./EnterButton";
@@ -235,7 +237,7 @@ const WebGLDisposalGuard = () => {
  * 4. ENTER Merkez Dalışı + Özel GLSL Altın Işık Halesi Portalı + Tam GPU/Animasyon Bellek Temizliği
  */
 export const IntroExperience = ({ portalPresetId = 1 }) => {
-  const { setHeroMountReady, setIsLoaded, setIntroBlocking } =
+  const { assetsReady, setHeroMountReady, setIsLoaded, setIntroBlocking } =
     useContext(LoadingContext);
   const { progress: assetProgress } = useProgress();
 
@@ -270,14 +272,26 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   const particlesHoverRef = useRef(0);
   const enterHoverTweenRef = useRef(null);
   const assetProgressRef = useRef(assetProgress);
+  const assetsReadyRef = useRef(assetsReady);
   const introReadyRef = useRef(!isPhone);
+  const worksImagesProgressRef = useRef(0);
+  const worksImagesReadyRef = useRef(false);
 
   // Stage 3 parallax + ENTER hover magnetism: enabled on non-phone devices (mouse/fine pointer), completely disabled on mobile
   const activeStage3Preset = isPhone ? null : PARTICLE_STAGE3_LOCKED;
+  // Locked Step 2 ENTER hover spark sound: desktop / fine-pointer ONLY (0 KB loaded on phones & touch-only devices!)
+  const isEnterHoverAudioEnabled =
+    !isPhone &&
+    (typeof window === "undefined" ||
+      !window.matchMedia("(pointer: coarse)").matches);
 
   useEffect(() => {
     assetProgressRef.current = assetProgress;
   }, [assetProgress]);
+
+  useEffect(() => {
+    assetsReadyRef.current = assetsReady;
+  }, [assetsReady]);
 
   useEffect(() => {
     introReadyRef.current = introCanvasReady && particlesMountReady;
@@ -329,13 +343,11 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     document.documentElement.dataset.introPhase = phase;
   }, [loaderPhase, burnState, cameraState]);
 
-  // Pause Hero WebGL while Intro covers the screen
+  // Strictly keep Hero WebGL asleep (frameloop="never") until the Intro portal finishes completely!
+  // Guarantees ZERO frames where two WebGL2 canvases render simultaneously on iPhone 7 / Android Tablet!
   useEffect(() => {
-    const isBlockingHero =
-      isScrollLocked &&
-      !(cameraState === "entering" && portalProgressRef.current >= 0.25);
-    setIntroBlocking(isBlockingHero);
-  }, [isScrollLocked, cameraState, setIntroBlocking]);
+    setIntroBlocking(isScrollLocked);
+  }, [isScrollLocked, setIntroBlocking]);
 
   // Bulletproof 3-device scroll lock during entire Intro (Desktop wheel + ScrollSmoother + Keyboard + Phone/Tablet touchmove)
   useEffect(() => {
@@ -350,12 +362,10 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
       body.style.overscrollBehavior = "";
       body.style.touchAction = "";
 
-      if (window.scrollY !== 0) {
-        window.scrollTo(0, 0);
-      }
+      // Avoid forced synchronous layout read (window.scrollY) right after clearing overflow
+      // on frame 0 of Planet's drop; ScrollSmoother only exists on desktop fine-pointer.
       const smoother = ScrollSmoother.get();
       if (smoother) {
-        if (smoother.scrollTop() !== 0) smoother.scrollTop(0);
         smoother.paused(false);
       }
       return;
@@ -426,13 +436,13 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     };
   }, [isScrollLocked]);
 
-  // Keep Intro paused at 0ms GPU (frameloop="never" + hidden) until Hero's 2.2s Planet drop finishes,
-  // then cleanly unmount & dispose Intro WebGL so WebGL2 context teardown NEVER stutters Hero entry!
+  // Keep Intro paused at 0ms GPU (frameloop="never" + hidden) until Hero's 2.2s Planet drop fully lands,
+  // then cleanly unmount & dispose Intro WebGL so WebGL2 context teardown NEVER stutters Planet drop!
   useEffect(() => {
     if (cameraState !== "clearing") return;
     const unmountTimer = setTimeout(() => {
       setCameraState("done");
-    }, 2350);
+    }, 2750);
     return () => clearTimeout(unmountTimer);
   }, [cameraState]);
 
@@ -471,7 +481,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     return () => spreadTween.kill();
   }, [cameraState]);
 
-  // Stage 3 locked hover magnetism tween (0 <-> 1) on desktop/pointer devices; zero overhead on mobile
+  // Stage 3 locked hover magnetism tween (0 <-> 1) + desktop-only ENTER kinetic spark hover audio
   useEffect(() => {
     if (enterHoverTweenRef.current) {
       enterHoverTweenRef.current.kill();
@@ -491,6 +501,14 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     if (cameraState !== "ready") {
       // Preserve live hover tension seamlessly into Stage 4 dive (no abrupt 1-frame snap on click!)
       return;
+    }
+
+    if (isEnterHoverAudioEnabled) {
+      if (isEnterHovered) {
+        soundManager.startEnterHoverLoop();
+      } else {
+        soundManager.stopEnterHoverLoop();
+      }
     }
 
     const anim = { v: particlesHoverRef.current };
@@ -515,28 +533,51 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
         enterHoverTweenRef.current = null;
       }
     };
-  }, [activeStage3Preset, cameraState, isEnterHovered]);
+  }, [activeStage3Preset, isEnterHoverAudioEnabled, cameraState, isEnterHovered]);
+
+  // Preload & off-thread decode all Works WebP images during Loading screen so hover & scroll reveal are 0ms instant!
+  useEffect(() => {
+    const urls = projects.map((p) => p.image).filter(Boolean);
+    preloadProjectImages(urls, (ratio) => {
+      worksImagesProgressRef.current = ratio;
+      if (ratio >= 1) {
+        worksImagesReadyRef.current = true;
+      }
+    }).then(() => {
+      worksImagesProgressRef.current = 1;
+      worksImagesReadyRef.current = true;
+    });
+  }, []);
 
   // Preload intro-only WAV buffers asynchronously during loading & unload them from RAM once Intro unmounts!
+  // (enterHover is strictly skipped on phones / touch-only devices -> 0 KB mobile footprint)
   useEffect(() => {
-    soundManager.preloadAll([
+    const keys = [
       "paperBurn",
       "particlesWhoosh",
       "portalExplosion",
-    ]);
+      ...(isEnterHoverAudioEnabled ? ["enterHover"] : []),
+    ];
+    soundManager.preloadAll(keys);
     return () => {
       soundManager.unload([
         "paperBurn",
         "particlesWhoosh",
         "portalExplosion",
+        "enterHover",
       ]);
     };
-  }, []);
+  }, [isEnterHoverAudioEnabled]);
 
   // Release decoded intro WAV buffers from RAM right after deferred Intro teardown finishes
   useEffect(() => {
     if (cameraState !== "done") return;
-    soundManager.unload(["paperBurn", "particlesWhoosh", "portalExplosion"]);
+    soundManager.unload([
+      "paperBurn",
+      "particlesWhoosh",
+      "portalExplosion",
+      "enterHover",
+    ]);
   }, [cameraState]);
 
   // Smooth loading progress synced with staggered Intro WebGL readiness
@@ -547,11 +588,16 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     let burnTimer = null;
 
     const interval = setInterval(() => {
-      const ready = introReadyRef.current;
-      const realProgress = assetProgressRef.current;
+      const ready =
+        introReadyRef.current &&
+        worksImagesReadyRef.current &&
+        assetsReadyRef.current;
+      const realProgress =
+        assetProgressRef.current * 0.65 +
+        worksImagesProgressRef.current * 100 * 0.35;
       const target = ready
         ? 100
-        : Math.min(88, Math.max(realProgress, current + 3));
+        : Math.min(92, Math.max(realProgress, current + 3));
       const step = target - current > 12 ? 4.2 : 2.1;
       current = Math.min(target, current + step);
       setDisplayProgress(current);
@@ -623,6 +669,8 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   const handleEnterClick = useCallback(() => {
     if (cameraState !== "ready") return;
     soundManager.unlock();
+    // Gently fade out ENTER hover spark loop over 1.25s logarithmic curve instead of cutting abruptly!
+    soundManager.stopEnterHoverLoop(1.25, true);
     soundManager.playEffect("portalExplosion");
     setIsEnterHovered(false);
     portalProgressRef.current = 0;
@@ -644,16 +692,16 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   }, [cameraState, handleEnterClick]);
 
   const handleWakeHero = useCallback(() => {
-    // Wake pre-warmed Hero Canvas, Navbar hamburger & trigger Planet drop inside opening portal
-    setIntroBlocking(false);
+    // Reveal lightweight Hero DOM typography inside the wide-open portal while keeping Hero WebGL asleep
+    // until handlePortalComplete freezes Intro WebGL (strictly 1 WebGL context active at a time!)
     setIsLoaded(true);
-  }, [setIntroBlocking, setIsLoaded]);
+  }, [setIsLoaded]);
 
   const handlePortalComplete = useCallback(() => {
-    // Immediately pause Intro loop & unlock scroll; unmount WebGL context smoothly 140ms later
+    // Exact zero-overlap GPU handoff: freeze Intro WebGL (frameloop="never") & wake Hero WebGL + Planet drop!
+    setCameraState("clearing");
     setIntroBlocking(false);
     setIsLoaded(true);
-    setCameraState("clearing");
   }, [setIntroBlocking, setIsLoaded]);
 
   // Unmount 100% of Intro DOM & WebGL resources once finished

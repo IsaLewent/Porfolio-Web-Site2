@@ -44,7 +44,7 @@ const ServicesSummary = () => {
       className="my-16 md:my-24 lg:my-32 overflow-hidden flex flex-col justify-center items-center font-extralight leading-snug text-center contact-text-responsive w-full section-px gap-y-2 md:gap-y-3 lg:gap-y-4"
     >
       <div id="title-services-1" className="will-change-transform">
-        <p className="italic">Archituctre</p>
+        <p className="italic">Architecture</p>
       </div>
       <div
         id="title-services-2"

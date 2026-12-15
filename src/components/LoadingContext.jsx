@@ -11,7 +11,7 @@ export const LoadingProvider = ({ children }) => {
   // isLoaded: Hero intro animasyonları (Planet düşüşü, ISA başlık, AnimateText) ne zaman başlamalı
   const [isLoaded, setIsLoaded] = useState(false);
   // introBlocking: Intro WebGL sahnesi aktifken Hero Canvas'ı frameloop="never" uyku modunda tutar
-  const [introBlocking, setIntroBlocking] = useState(false);
+  const [introBlocking, setIntroBlocking] = useState(true);
 
   return (
     <LoadingContext.Provider
