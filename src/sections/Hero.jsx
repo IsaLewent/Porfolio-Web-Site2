@@ -4,7 +4,15 @@ import { Planet } from "../components/Planet.jsx";
 import { Environment, Float, Lightformer } from "@react-three/drei";
 import { useMediaQuery } from "react-responsive";
 import AnimatedHeaderSection from "../components/AnimatedHeaderSection.jsx";
-import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { LoadingContext } from "../components/LoadingContext.jsx";
 
 const HERO_CANVAS_STYLE = { width: "100%", height: "100%", display: "block" };
@@ -144,9 +152,10 @@ const GpuWarmup = ({ autoStartHero = true }) => {
 };
 
 // Desktop-only mouse-reactive rotation rig wrapping <Float><Planet /></Float>:
-// Rotates the entire Planet group smoothly on Y (primary) + subtle X tilt without
-// shifting position or moving the camera, so Hero headers & typography stay 100% untouched.
-const DesktopPlanetMouseRig = ({ enabled, children }) => {
+// Stays completely locked at (0, 0) while the Planet drops (y: 5 -> 0), then smoothly
+// activates once dropDoneRef.current === true — rotating the whole group on Y (primary)
+// + subtle X tilt without shifting headers or typography.
+const DesktopPlanetMouseRig = ({ enabled, dropDoneRef, children }) => {
   const rigRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0 });
 
@@ -190,11 +199,12 @@ const DesktopPlanetMouseRig = ({ enabled, children }) => {
     const group = rigRef.current;
     if (!group) return;
 
-    const targetY = enabled ? pointerRef.current.x * 0.36 : 0;
-    const targetX = enabled ? pointerRef.current.y * 0.11 : 0;
+    const isActive = enabled && Boolean(dropDoneRef?.current);
+    const targetY = isActive ? pointerRef.current.x * 0.36 : 0;
+    const targetX = isActive ? pointerRef.current.y * 0.11 : 0;
 
     if (
-      !enabled &&
+      !isActive &&
       Math.abs(group.rotation.y) < 0.0005 &&
       Math.abs(group.rotation.x) < 0.0005
     ) {
@@ -220,7 +230,18 @@ const Hero = ({ autoStartHero = true }) => {
     query: "(min-width: 1024px) and (hover: hover) and (pointer: fine)",
   });
   const sectionRef = useRef(null);
+  const planetDropDoneRef = useRef(false);
   const [isHeroVisible, setIsHeroVisible] = useState(true);
+
+  const handlePlanetDropComplete = useCallback(() => {
+    planetDropDoneRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!isLoaded || (!autoStartHero && introBlocking)) {
+      planetDropDoneRef.current = false;
+    }
+  }, [autoStartHero, introBlocking, isLoaded]);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -279,9 +300,16 @@ const Hero = ({ autoStartHero = true }) => {
               <color attach="background" args={HERO_BG_ARGS} />
               <ambientLight intensity={0.75} />
 
-              <DesktopPlanetMouseRig enabled={isPlanetMouseInteractive}>
+              <DesktopPlanetMouseRig
+                enabled={isPlanetMouseInteractive}
+                dropDoneRef={planetDropDoneRef}
+              >
                 <Float speed={0.7} floatIntensity={isPhone ? 0.6 : 1}>
-                  <Planet scale={planetScale} autoStartHero={autoStartHero} />
+                  <Planet
+                    scale={planetScale}
+                    autoStartHero={autoStartHero}
+                    onDropComplete={handlePlanetDropComplete}
+                  />
                 </Float>
               </DesktopPlanetMouseRig>
               <HeroEnvironment resolution={envResolution} />

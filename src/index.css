@@ -130,6 +130,16 @@ body::-webkit-scrollbar {
   display: none; /* Chrome, Safari, Opera */
 }
 
+::selection {
+  background-color: var(--color-gold);
+  color: #111111;
+}
+
+::-moz-selection {
+  background-color: var(--color-gold);
+  color: #111111;
+}
+
 @utility clip-path {
   clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
 }

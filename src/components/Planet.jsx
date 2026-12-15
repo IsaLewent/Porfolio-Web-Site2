@@ -5,14 +5,23 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { LoadingContext } from "./LoadingContext";
 
-export function Planet({ autoStartHero = false, ...props }) {
+export function Planet({
+  autoStartHero = false,
+  onDropComplete = null,
+  ...props
+}) {
   const { assetsReady, isLoaded, introBlocking } = useContext(LoadingContext);
   const shapePlanet = useRef(null);
   const sephereRef = useRef(null);
   const ringRef = useRef(null);
+  const onDropCompleteRef = useRef(onDropComplete);
   const { nodes, materials } = useGLTF("/models/Planet.glb");
 
   const shouldDrop = isLoaded && (autoStartHero || !introBlocking);
+
+  useEffect(() => {
+    onDropCompleteRef.current = onDropComplete;
+  }, [onDropComplete]);
 
   // Optimize materials for mobile GPUs WITHOUT needlessly invalidating compiled shaders
   // if Planet.glb already specifies FrontSide.
@@ -52,6 +61,9 @@ export function Planet({ autoStartHero = false, ...props }) {
           duration: 2.2,
           ease: "circ.out",
           immediateRender: true,
+          onComplete: () => {
+            if (onDropCompleteRef.current) onDropCompleteRef.current();
+          },
         },
         0,
       );
