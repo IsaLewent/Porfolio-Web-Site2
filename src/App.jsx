@@ -14,6 +14,7 @@ import Contact from "./sections/Contact";
 import { LoadingProvider } from "./components/LoadingContext";
 import StatsMonitor from "./components/StatsMonitor";
 import IntroExperience from "./components/intro/IntroExperience";
+import ScrollStabilizer from "./components/ScrollStabilizer";
 import soundManager from "./utils/soundManager";
 
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
@@ -35,7 +36,7 @@ const App = () => {
       const smoother = ScrollSmoother.create({
         wrapper: "#smooth-wrapper",
         content: "#smooth-content",
-        smooth: 1.4,
+        smooth: 1.05,
         effects: false,
         smoothTouch: false,
       });
@@ -48,6 +49,7 @@ const App = () => {
   return (
     <LoadingProvider>
       <StatsMonitor />
+      <ScrollStabilizer />
       <IntroExperience portalPresetId={1} />
 
       <div>
