@@ -74,7 +74,12 @@ const ContactSummary = () => {
           force3D: true,
         }).to({}, { duration: 0.25 });
 
-        ScrollTrigger.refresh();
+        requestAnimationFrame(() => {
+          if (!isCancelled) {
+            ScrollTrigger.sort();
+            ScrollTrigger.refresh();
+          }
+        });
       });
 
       document.fonts.ready.then(setup);
@@ -94,13 +99,13 @@ const ContactSummary = () => {
     <section
       id="contact-summary"
       ref={containerRef}
-      className="relative flex flex-col items-center justify-between h-dvh min-h-[560px] gap-y-6 md:gap-y-10 lg:gap-y-14 py-8 md:py-12 lg:py-16 overflow-hidden"
+      className="relative flex flex-col items-center justify-between h-dvh gap-y-3 sm:gap-y-5 lg:gap-y-8 py-4 sm:py-6 lg:py-10 overflow-hidden"
     >
-      <Marquee items={items} reverse={false} />
+      <Marquee items={items} reverse={false} className="text-white bg-black" />
 
       <div
         ref={paragraphRef}
-        className="overflow-hidden flex flex-col justify-center font-extralight text-center contact-text-responsive section-px"
+        className="shrink-0 flex flex-col justify-center font-extralight text-center section-px py-2 sm:py-3 text-[clamp(1.25rem,min(5.8vw,7.4dvh),5.5rem)] leading-[1.16]"
       >
         <p>
           " Let's build a <br />
@@ -115,7 +120,7 @@ const ContactSummary = () => {
         items={items2}
         reverse={false}
         icon="material-symbols-light:square"
-        className="text-black bg-transparent border-y-2"
+        className="shrink-0 text-black bg-transparent border-y-2"
         iconClassname="stroke-gold stroke-2 text-primary"
       />
     </section>

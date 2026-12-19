@@ -14,8 +14,8 @@ const Services = () => {
   const [isNearViewport, setIsNearViewport] = useState(false);
   const isMobile = useMediaQuery({ maxWidth: "768px" });
   const text = isMobile
-    ? "Secure & Performant Full-Stack Web | Smooth UX "
-    : `I build secure, high performance \n full-stack webs with smoothUX \n to drive growth not headacahes`;
+    ? "Secure & Performant Full-Stack Web Apps | Smooth UX"
+    : `I build secure, high-performance \n full-stack web apps with smooth UX \n to drive growth, not headaches`;
 
   const sectionRef = useRef(null);
   const servicesRefs = useRef([]);
@@ -81,13 +81,37 @@ const Services = () => {
       const setupAnimations = contextSafe(() => {
         if (isCancelled || !sectionRef.current) return;
 
+        // Pin-safe one-shot trigger (avoids `once: true` mid-refresh `_triggers` splice crash in GSAP)
+        const bindOnceTrigger = (triggerEl, start, playFn) => {
+          let hasPlayed = false;
+          const fire = () => {
+            if (hasPlayed || isCancelled) return;
+            hasPlayed = true;
+            playFn();
+          };
+          ScrollTrigger.create({
+            trigger: triggerEl,
+            start,
+            onEnter: fire,
+            onEnterBack: fire,
+          });
+          if (
+            triggerEl &&
+            triggerEl.getBoundingClientRect().top <= window.innerHeight * 0.92
+          ) {
+            fire();
+          }
+        };
+
         // 1. Bölüm Ana Başlığı: Alt cümle kelime kelime, "Service" başlığı HARF HARF
         if (subtitleRef.current && mainTitleRef.current) {
           const subSplit = new SplitText(subtitleRef.current, {
             type: "words",
+            aria: "none",
           });
           const mainTitleSplit = new SplitText(mainTitleRef.current, {
             type: "chars",
+            aria: "none",
           });
           splits.push(subSplit, mainTitleSplit);
 
@@ -95,11 +119,7 @@ const Services = () => {
           gsap.set(mainTitleSplit.chars, { y: 60, opacity: 0, force3D: true });
 
           const headerTl = gsap.timeline({
-            scrollTrigger: {
-              trigger: contextRef.current,
-              start: "top 82%",
-              once: true,
-            },
+            paused: true,
             onComplete: () => {
               subSplit.revert();
               mainTitleSplit.revert();
@@ -137,6 +157,10 @@ const Services = () => {
               },
               "-=0.4",
             );
+
+          bindOnceTrigger(contextRef.current, "top 82%", () =>
+            headerTl.play(0),
+          );
         }
 
         // 2. Bölüm Açıklama Cümlesi: KELİME KELİME
@@ -147,6 +171,7 @@ const Services = () => {
             const msgSplit = new SplitText(msgTargets, {
               type: "lines, words",
               linesClass: "split-line overflow-hidden",
+              aria: "none",
             });
             splits.push(msgSplit);
 
@@ -157,11 +182,7 @@ const Services = () => {
             });
 
             const descTl = gsap.timeline({
-              scrollTrigger: {
-                trigger: containerRef.current,
-                start: "top 82%",
-                once: true,
-              },
+              paused: true,
               onComplete: () => msgSplit.revert(),
             });
 
@@ -176,6 +197,10 @@ const Services = () => {
                 from: "start",
               },
             });
+
+            bindOnceTrigger(containerRef.current, "top 82%", () =>
+              descTl.play(0),
+            );
           }
         }
 
@@ -188,15 +213,17 @@ const Services = () => {
           const border = q(".services-border");
           const titleSplit = new SplitText(q(".services-title"), {
             type: "chars",
+            aria: "none",
           });
           const descSplit = new SplitText(q(".services-description"), {
             type: "words",
+            aria: "none",
           });
           const numSplits = q(".services-number").map(
-            (n) => new SplitText(n, { type: "chars" }),
+            (n) => new SplitText(n, { type: "chars", aria: "none" }),
           );
           const itemTitleSplits = q(".services-number-title").map(
-            (t) => new SplitText(t, { type: "chars" }),
+            (t) => new SplitText(t, { type: "chars", aria: "none" }),
           );
 
           splits.push(
@@ -217,11 +244,7 @@ const Services = () => {
           );
 
           const tlServices = gsap.timeline({
-            scrollTrigger: {
-              trigger: el,
-              start: "top 76%",
-              once: true,
-            },
+            paused: true,
             onComplete: () => {
               titleSplit.revert();
               descSplit.revert();
@@ -298,6 +321,14 @@ const Services = () => {
               "<+0.05",
             );
           });
+
+          bindOnceTrigger(el, "top 78%", () => tlServices.play(0));
+        });
+
+        requestAnimationFrame(() => {
+          if (!isCancelled) {
+            ScrollTrigger.sort();
+          }
         });
       });
 
@@ -328,9 +359,7 @@ const Services = () => {
                 ref={subtitleRef}
                 className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-white"
               >
-                {isMobile
-                  ? "behind the scene i beyond the screen"
-                  : "Behind the scene , i beyond the screen"}
+                Behind the scenes, beyond the screen
               </p>
               <div className="section-px header-mb overflow-hidden">
                 <h1

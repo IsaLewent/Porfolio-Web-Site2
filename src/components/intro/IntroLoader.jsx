@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { LoaderSubtitlePrompt } from "./LoaderAudioPrompt";
+import { SkipIntroButton } from "./SkipIntroButton";
 
 /**
  * Tek bir rakam hanesi için: eski rakam yukarıya rotasyonlu gider,
@@ -113,6 +114,8 @@ const IntroLoader = ({
   fadingOut = false,
   transparentBg = false,
   onAudioPromptAccept,
+  onAudioPromptMuted,
+  onSkipIntro,
 }) => {
   const clamped = Math.min(100, Math.max(0, Math.round(progress)));
   const digits = String(clamped).padStart(2, "0").split("");
@@ -187,7 +190,17 @@ const IntroLoader = ({
           readyForPrompt={promptReady}
           disabled={fadingOut}
           onSelect={onAudioPromptAccept}
+          onSelectMuted={onAudioPromptMuted}
+          onSkip={onSkipIntro}
         />
+
+        {!promptReady && onSkipIntro && (
+          <SkipIntroButton
+            id="loader-early-skip"
+            disabled={fadingOut}
+            onClick={onSkipIntro}
+          />
+        )}
       </div>
 
       {/* Bottom minimal line */}

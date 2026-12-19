@@ -59,7 +59,7 @@ const ServicesSummary = () => {
         id="title-services-3"
         className="flex items-center justify-center gap-1.5 sm:gap-3 md:gap-4 will-change-transform whitespace-nowrap"
       >
-        <p className="text-gold italic">API's</p>
+        <p className="text-gold italic">APIs</p>
         <div className="w-5 sm:w-10 md:w-16 lg:w-28 h-1 md:h-1.5 bg-black rounded-full shrink-0" />
         <p className="italic">Frontends</p>
         <div className="w-5 sm:w-10 md:w-16 lg:w-28 h-1 md:h-1.5 bg-black rounded-full shrink-0" />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import soundManager from "../../utils/soundManager";
 import { AUDIO_PROMPT_LOCKED } from "./introPresets";
+import { SkipIntroButton } from "./SkipIntroButton";
 
 /**
  * ENTER butonu (Varyant 5 — Çapraz Kesim & Dönen Yıldızlar + 3D Harf Rotasyonu)
@@ -261,17 +262,21 @@ const QUESTION_WORDS = "You wanna hear something?".split(" ");
  * Kilitlenen Varyant 1 (Akıcı & Sinematik) Loading %100 -> Ses İzni akışı:
  * 1) "Crafting Interactive Space" harf harf yukarı pozisyon + scale küçülerek çıkar ve DOM/bellekten unmount edilir.
  * 2) Aynı noktaya "You wanna hear something?" harf harf aşağıdan pozisyon + scale büyüyerek girer.
- * 3) Tam altında ortalı iki ENTER tarzı buton ("Yeah, sure!" ve "Definitely yes :)") belirir.
+ * 3) Tam altında eşit genişlikte iki ENTER tarzı buton: "Yeah, sure!" (sesli) ve "Enter muted" (sessiz).
+ * 4) İki butonun tam altında, ortalı ve arka plansız "Skip Intro →" bağlantısı belirir.
  */
 export const LoaderSubtitlePrompt = ({
   readyForPrompt = false,
   disabled = false,
   onSelect,
+  onSelectMuted,
+  onSkip,
 }) => {
   const rootRef = useRef(null);
   const subtitleCharsRef = useRef([]);
   const questionCharsRef = useRef([]);
   const buttonWrapsRef = useRef([]);
+  const quickActionsRef = useRef(null);
 
   const [subtitleMounted, setSubtitleMounted] = useState(true);
   const [promptMounted, setPromptMounted] = useState(false);
@@ -289,79 +294,98 @@ export const LoaderSubtitlePrompt = ({
 
     const preset = AUDIO_PROMPT_LOCKED;
     const subChars = subtitleCharsRef.current.filter(Boolean);
-    const qChars = questionCharsRef.current.filter(Boolean);
-    const btnWraps = buttonWrapsRef.current.filter(Boolean);
+      const qChars = questionCharsRef.current.filter(Boolean);
+      const btnWraps = buttonWrapsRef.current.filter(Boolean);
+      const quickBar = quickActionsRef.current;
 
-    const ctx = gsap.context(() => {
-      gsap.set(qChars, {
-        y: preset.enter.y,
-        scale: preset.enter.scale,
-        opacity: 0,
-        transformOrigin: "50% 100%",
-        force3D: true,
-      });
-      gsap.set(btnWraps, {
-        y: preset.buttons.y,
-        scale: preset.buttons.scale,
-        opacity: 0,
-        transformOrigin: "50% 50%",
-        force3D: true,
-      });
+      const ctx = gsap.context(() => {
+        gsap.set(qChars, {
+          y: preset.enter.y,
+          scale: preset.enter.scale,
+          opacity: 0,
+          transformOrigin: "50% 100%",
+          force3D: true,
+        });
+        gsap.set(btnWraps, {
+          y: preset.buttons.y,
+          scale: preset.buttons.scale,
+          opacity: 0,
+          transformOrigin: "50% 50%",
+          force3D: true,
+        });
+        if (quickBar) {
+          gsap.set(quickBar, { y: 10, opacity: 0, force3D: true });
+        }
 
-      const tl = gsap.timeline();
+        const tl = gsap.timeline();
 
-      // 1) "Crafting Interactive Space" -> harf harf yukarı pozisyon + scale ile çıkış -> bellek & DOM temizliği
-      if (subChars.length > 0) {
-        tl.to(
-          subChars,
-          {
-            y: preset.exit.y,
-            scale: preset.exit.scale,
-            opacity: 0,
-            duration: preset.exit.duration,
-            stagger: preset.exit.stagger,
-            ease: preset.exit.ease,
-            transformOrigin: "50% 0%",
-            force3D: true,
-            onComplete: () => {
-              subtitleCharsRef.current = [];
-              setSubtitleMounted(false);
+        // 1) "Crafting Interactive Space" -> harf harf yukarı pozisyon + scale ile çıkış -> bellek & DOM temizliği
+        if (subChars.length > 0) {
+          tl.to(
+            subChars,
+            {
+              y: preset.exit.y,
+              scale: preset.exit.scale,
+              opacity: 0,
+              duration: preset.exit.duration,
+              stagger: preset.exit.stagger,
+              ease: preset.exit.ease,
+              transformOrigin: "50% 0%",
+              force3D: true,
+              onComplete: () => {
+                subtitleCharsRef.current = [];
+                setSubtitleMounted(false);
+              },
             },
+            0,
+          );
+        }
+
+        // 2) "You wanna hear something?" -> harf harf aşağıdan pozisyon + scale ile giriş
+        tl.to(
+          qChars,
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: preset.enter.duration,
+            stagger: preset.enter.stagger,
+            ease: preset.enter.ease,
+            force3D: true,
           },
-          0,
+          preset.questionEnterDelay,
         );
-      }
 
-      // 2) "You wanna hear something?" -> harf harf aşağıdan pozisyon + scale ile giriş
-      tl.to(
-        qChars,
-        {
-          y: 0,
-          scale: 1,
-          opacity: 1,
-          duration: preset.enter.duration,
-          stagger: preset.enter.stagger,
-          ease: preset.enter.ease,
-          force3D: true,
-        },
-        preset.questionEnterDelay,
-      );
+        // 3) Tam altında ortalı "Yeah, sure!" & "Definitely yes :)" butonları
+        tl.to(
+          btnWraps,
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: preset.buttons.duration,
+            stagger: preset.buttons.stagger,
+            ease: preset.buttons.ease,
+            force3D: true,
+          },
+          preset.buttonsDelay,
+        );
 
-      // 3) Tam altında ortalı "Yeah, sure!" & "Definitely yes :)" butonları
-      tl.to(
-        btnWraps,
-        {
-          y: 0,
-          scale: 1,
-          opacity: 1,
-          duration: preset.buttons.duration,
-          stagger: preset.buttons.stagger,
-          ease: preset.buttons.ease,
-          force3D: true,
-        },
-        preset.buttonsDelay,
-      );
-    }, rootRef);
+        // 4) İnce sessiz giriş / direkt atlama satırı
+        if (quickBar) {
+          tl.to(
+            quickBar,
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.42,
+              ease: "power2.out",
+              force3D: true,
+            },
+            preset.buttonsDelay + 0.14,
+          );
+        }
+      }, rootRef);
 
     return () => {
       ctx.revert();
@@ -433,36 +457,51 @@ export const LoaderSubtitlePrompt = ({
         )}
       </div>
 
-      {/* Directly below & centered ENTER-style loading-page buttons */}
+      {/* Directly below & centered: equal-width positive ("Yeah, sure!") & muted ("Enter muted") buttons + centered Skip Intro */}
       {promptMounted && (
-        <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 w-full">
+        <>
+          <div className="mt-4 sm:mt-5 grid grid-cols-2 items-center justify-items-center gap-2.5 sm:gap-3.5 w-full max-w-[316px] sm:max-w-[364px] md:max-w-[388px]">
+            <div
+              ref={(el) => {
+                buttonWrapsRef.current[0] = el;
+              }}
+              className="w-full opacity-0 will-change-transform"
+            >
+              <LoaderChoiceButton
+                id="audio-choice-yeah"
+                label="Yeah, sure!"
+                disabled={disabled}
+                onClick={() => onSelect && onSelect()}
+                className="w-full"
+              />
+            </div>
+            <div
+              ref={(el) => {
+                buttonWrapsRef.current[1] = el;
+              }}
+              className="w-full opacity-0 will-change-transform"
+            >
+              <LoaderChoiceButton
+                id="audio-choice-muted"
+                label="Enter muted"
+                disabled={disabled}
+                onClick={() => onSelectMuted && onSelectMuted()}
+                className="w-full"
+              />
+            </div>
+          </div>
+
           <div
-            ref={(el) => {
-              buttonWrapsRef.current[0] = el;
-            }}
-            className="opacity-0 will-change-transform"
+            ref={quickActionsRef}
+            className="mt-3.5 flex items-center justify-center w-full opacity-0 will-change-transform"
           >
-            <LoaderChoiceButton
-              id="audio-choice-yeah"
-              label="Yeah, sure!"
+            <SkipIntroButton
+              id="loader-skip-intro"
               disabled={disabled}
-              onClick={() => onSelect && onSelect()}
+              onClick={() => onSkip && onSkip()}
             />
           </div>
-          <div
-            ref={(el) => {
-              buttonWrapsRef.current[1] = el;
-            }}
-            className="opacity-0 will-change-transform"
-          >
-            <LoaderChoiceButton
-              id="audio-choice-definitely"
-              label="Definitely yes :)"
-              disabled={disabled}
-              onClick={() => onSelect && onSelect()}
-            />
-          </div>
-        </div>
+        </>
       )}
     </div>
   );

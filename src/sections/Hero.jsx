@@ -279,7 +279,7 @@ const Hero = ({ autoStartHero = true }) => {
 
   const text = `I help growing brands and startups
   gain an unfair advantage through
-  premium driven webs/aps`;
+  premium driven web apps`;
 
   return (
     <div>

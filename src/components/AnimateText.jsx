@@ -29,6 +29,7 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
         const msgSplit = new SplitText(targets, {
           type: "lines, words",
           linesClass: "split-line overflow-hidden",
+          aria: "none",
         });
         gsap.set(msgSplit.words, { yPercent: 110, opacity: 0, force3D: true });
         gsap.set(containerRef.current, { opacity: 1 });
@@ -53,6 +54,7 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
     let isCancelled = false;
     let localSplit = null;
     let tl = null;
+    let st = null;
     let revertCall = null;
 
     const runAnimation = () => {
@@ -66,6 +68,7 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
         activeSplit = new SplitText(targets, {
           type: "lines, words",
           linesClass: "split-line overflow-hidden",
+          aria: "none",
         });
         gsap.set(activeSplit.words, { yPercent: 110, opacity: 0, force3D: true });
         if (!withScrollTrigger) {
@@ -83,13 +86,7 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
       };
 
       tl = gsap.timeline({
-        scrollTrigger: withScrollTrigger
-          ? {
-              trigger: containerRef.current,
-              start: "top 85%",
-              once: true,
-            }
-          : undefined,
+        paused: withScrollTrigger,
         onComplete: () => {
           // For Hero, defer SplitText DOM revert until after the 2.2s Planet drop & Intro unmount (zero mid-drop reflow!)
           if (!withScrollTrigger) {
@@ -112,6 +109,27 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
           from: "start",
         },
       });
+
+      if (withScrollTrigger) {
+        let hasPlayed = false;
+        const fire = () => {
+          if (hasPlayed || isCancelled) return;
+          hasPlayed = true;
+          tl.play(0);
+        };
+        st = ScrollTrigger.create({
+          trigger: containerRef.current,
+          start: "top 85%",
+          onEnter: fire,
+          onEnterBack: fire,
+        });
+        if (
+          containerRef.current.getBoundingClientRect().top <=
+          window.innerHeight * 0.92
+        ) {
+          fire();
+        }
+      }
     };
 
     if (splitRef.current) {
@@ -123,6 +141,7 @@ const AnimateText = ({ text, classname, withScrollTrigger = false }) => {
     return () => {
       isCancelled = true;
       if (revertCall) revertCall.kill();
+      if (st) st.kill();
       if (tl) tl.kill();
       if (localSplit) localSplit.revert();
     };

@@ -84,6 +84,28 @@ const Contact = () => {
       let isCancelled = false;
       let msgSplit = null;
 
+      // Pin-safe one-shot trigger (avoids `once: true` mid-refresh `_triggers` splice crash in GSAP)
+      const bindOnceTrigger = (triggerEl, start, playFn) => {
+        let hasPlayed = false;
+        const fire = () => {
+          if (hasPlayed || isCancelled) return;
+          hasPlayed = true;
+          playFn();
+        };
+        ScrollTrigger.create({
+          trigger: triggerEl,
+          start,
+          onEnter: fire,
+          onEnterBack: fire,
+        });
+        if (
+          triggerEl &&
+          triggerEl.getBoundingClientRect().top <= window.innerHeight * 0.92
+        ) {
+          fire();
+        }
+      };
+
       // 1. Section Header
       gsap.set(headerBorderRef.current, {
         scaleX: 0,
@@ -91,13 +113,7 @@ const Contact = () => {
       });
       gsap.set(headerRef.current, { y: 50, opacity: 0 });
 
-      const tL = gsap.timeline({
-        scrollTrigger: {
-          trigger: contextRef.current,
-          start: "top 82%",
-          once: true,
-        },
-      });
+      const tL = gsap.timeline({ paused: true });
 
       tL.to(headerBorderRef.current, {
         scaleX: 1,
@@ -116,42 +132,39 @@ const Contact = () => {
         "-=0.55",
       );
 
+      bindOnceTrigger(contextRef.current, "top 82%", () => tL.play(0));
+
       // 2. Second divider border
-      gsap.fromTo(
-        borderRef.current,
-        { scaleX: 0, transformOrigin: "left center" },
-        {
-          scaleX: 1,
-          duration: 0.85,
-          ease: "expo.out",
-          force3D: true,
-          scrollTrigger: {
-            trigger: borderRef.current,
-            start: "top 88%",
-            once: true,
-          },
-        },
-      );
+      gsap.set(borderRef.current, {
+        scaleX: 0,
+        transformOrigin: "left center",
+      });
+      const borderTween = gsap.to(borderRef.current, {
+        scaleX: 1,
+        duration: 0.85,
+        ease: "expo.out",
+        force3D: true,
+        paused: true,
+      });
+      bindOnceTrigger(borderRef.current, "top 88%", () => borderTween.play(0));
 
       // 3. Contact rows (E-mail -> Phone -> Social Media) reveal sequentially as you scroll
       const q = gsap.utils.selector(sectionRef);
       const socialRows = q(".social-link");
       gsap.set(socialRows, { y: 40, opacity: 0, force3D: true });
 
-      ScrollTrigger.batch(socialRows, {
-        start: "top 88%",
-        once: true,
-        onEnter: (batch) => {
-          gsap.to(batch, {
+      socialRows.forEach((row, idx) => {
+        bindOnceTrigger(row, "top 90%", () => {
+          gsap.to(row, {
             y: 0,
             opacity: 1,
             duration: 0.65,
-            stagger: 0.16,
+            delay: idx * 0.08,
             ease: "power3.out",
             force3D: true,
             overwrite: true,
           });
-        },
+        });
       });
 
       // 4. Description SplitText
@@ -163,6 +176,7 @@ const Contact = () => {
         msgSplit = new SplitText(targets, {
           type: "lines, words",
           linesClass: "split-line overflow-hidden",
+          aria: "none",
         });
 
         gsap.set(msgSplit.words, {
@@ -172,11 +186,7 @@ const Contact = () => {
         });
 
         const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start: "top 82%",
-            once: true,
-          },
+          paused: true,
           onComplete: () => {
             if (msgSplit) {
               msgSplit.revert();
@@ -195,6 +205,14 @@ const Contact = () => {
             each: 0.035,
             from: "start",
           },
+        });
+
+        bindOnceTrigger(containerRef.current, "top 84%", () => tl.play(0));
+
+        requestAnimationFrame(() => {
+          if (!isCancelled) {
+            ScrollTrigger.sort();
+          }
         });
       });
 
@@ -225,7 +243,7 @@ const Contact = () => {
               className="flex flex-col justify-center text-center header-gap header-pt text-balance will-change-transform"
             >
               <p className="text-xs md:text-sm font-light tracking-[0.25rem] md:tracking-[0.35rem] uppercase text-balance section-px text-white">
-                You Dream it , I Code it
+                You Dream It, I Code It
               </p>
               <div className="section-px header-mb">
                 <h1 className="flex flex-col flex-wrap text-white uppercase banner-text-responsive md:block">

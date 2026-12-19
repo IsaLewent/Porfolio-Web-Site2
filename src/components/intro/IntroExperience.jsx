@@ -262,6 +262,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   const [burnState, setBurnState] = useState("idle");
   const [cameraState, setCameraState] = useState("waiting");
   const [isEnterHovered, setIsEnterHovered] = useState(false);
+  const [isAudioMuted, setIsAudioMuted] = useState(!soundManager.config.enabled);
   const [introCanvasReady, setIntroCanvasReady] = useState(!isPhone);
   const [particlesMountReady, setParticlesMountReady] = useState(!isPhone);
 
@@ -450,6 +451,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   useEffect(() => {
     if (cameraState !== "done") return;
     const refreshTimer = setTimeout(() => {
+      ScrollTrigger.sort();
       ScrollTrigger.refresh();
     }, 200);
     return () => clearTimeout(refreshTimer);
@@ -625,11 +627,58 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   const handleAudioPromptAccept = useCallback(() => {
     if (loaderPhase !== "prompt") return;
     // Unlock Web Audio synchronously inside user gesture so paperBurn & particlesWhoosh play 100% reliably
+    soundManager.setEnabled(true);
+    setIsAudioMuted(false);
     soundManager.unlock();
     soundManager.playEffect("paperBurn", { waitForUnlock: true });
     setLoaderPhase("fading");
     setBurnState("burning");
   }, [loaderPhase]);
+
+  const handleAudioPromptMuted = useCallback(() => {
+    if (loaderPhase !== "prompt") return;
+    soundManager.setEnabled(false);
+    setIsAudioMuted(true);
+    setLoaderPhase("fading");
+    setBurnState("burning");
+  }, [loaderPhase]);
+
+  const handleToggleMute = useCallback(() => {
+    const nextEnabled = !soundManager.config.enabled;
+    if (nextEnabled) {
+      soundManager.unlock();
+    }
+    soundManager.setEnabled(nextEnabled);
+    setIsAudioMuted(!nextEnabled);
+  }, []);
+
+  const handleSkipIntro = useCallback(() => {
+    if (cameraState === "clearing" || cameraState === "done") return;
+    soundManager.stopAllEffects(0.15);
+    setIsEnterHovered(false);
+    particlesFboPausedRef.current = true;
+    portalProgressRef.current = 1;
+    particlesOpacityRef.current = 0;
+    setHeroMountReady(true);
+    setLoaderPhase("done");
+    setBurnState("disposed");
+    setCameraState("clearing");
+    setIntroBlocking(false);
+    setIsLoaded(true);
+  }, [cameraState, setHeroMountReady, setIntroBlocking, setIsLoaded]);
+
+  // Allow keyboard Escape during any active Intro stage to skip directly to portfolio
+  useEffect(() => {
+    if (cameraState === "clearing" || cameraState === "done") return;
+    const onEscape = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        handleSkipIntro();
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [cameraState, handleSkipIntro]);
 
   // Allow keyboard Enter/Space to accept the 100% audio prompt cleanly
   useEffect(() => {
@@ -827,6 +876,8 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
           transparentBg
           fadingOut={loaderPhase === "fading"}
           onAudioPromptAccept={handleAudioPromptAccept}
+          onAudioPromptMuted={handleAudioPromptMuted}
+          onSkipIntro={handleSkipIntro}
         />
       )}
 
@@ -847,6 +898,31 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
           }}
         />
       </div>
+
+      {/* Persistent minimalist Mute & 1-Click Skip Intro controls during dark 3D Intro stages */}
+      {loaderPhase === "done" &&
+        cameraState !== "entering" &&
+        cameraState !== "clearing" && (
+          <div className="fixed bottom-5 right-5 sm:bottom-8 sm:right-10 z-40 flex items-center gap-2 sm:gap-2.5">
+            <button
+              id="intro-mute-toggle"
+              type="button"
+              aria-pressed={isAudioMuted}
+              onClick={handleToggleMute}
+              className="cursor-pointer rounded-full border border-white/15 bg-black/45 px-3 sm:px-3.5 py-1.5 text-[10px] sm:text-[11px] tracking-[0.18em] uppercase text-white/70 backdrop-blur-sm transition-colors duration-200 hover:border-gold/70 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+            >
+              {isAudioMuted ? "Sound Off" : "Sound On"}
+            </button>
+            <button
+              id="intro-skip-btn"
+              type="button"
+              onClick={handleSkipIntro}
+              className="cursor-pointer rounded-full border border-white/20 bg-black/45 px-3.5 sm:px-4 py-1.5 text-[10px] sm:text-[11px] tracking-[0.2em] uppercase text-white/80 backdrop-blur-sm transition-colors duration-200 hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+            >
+              Skip Intro →
+            </button>
+          </div>
+        )}
     </div>
   );
 };

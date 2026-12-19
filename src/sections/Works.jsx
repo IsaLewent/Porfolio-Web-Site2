@@ -8,6 +8,8 @@ import { SplitText } from "gsap/SplitText";
 import { useMediaQuery } from "react-responsive";
 import { LoadingContext } from "../components/LoadingContext";
 import soundManager from "../utils/soundManager";
+import WorksDistortionPreview from "../components/WorksDistortionPreview";
+import { computeBroomSweepOrigin } from "../components/worksDistortionPresets";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -18,6 +20,9 @@ const Works = () => {
   const isDesktopHoverMode = useMediaQuery({
     query: "(min-width: 1024px) and (hover: hover) and (pointer: fine)",
   });
+  const isXlDesktop = useMediaQuery({ minWidth: 1280 });
+  const previewCardW = isXlDesktop ? 580 : 500;
+  const previewCardH = Math.round((previewCardW * 9) / 16);
 
   const text = isMobile
     ? "Projects built with passion for meaningful impact"
@@ -29,6 +34,10 @@ const Works = () => {
   const listRef = useRef(null);
   const overlaysRef = useRef([]);
   const mouse = useRef({ x: 0, y: 0 });
+  const lastClientMouseRef = useRef({ x: 0, y: 0 });
+  const velocityRef = useRef({ x: 0, y: 0 });
+  const sweepOriginRef = useRef(0);
+  const previewApiRef = useRef(null);
   const moveX = useRef(null);
   const moveY = useRef(null);
   const [currentIndex, setCurrentIndex] = useState(null);
@@ -81,29 +90,29 @@ const Works = () => {
     };
   }, [isLoaded, isNearViewport]);
 
+  // Bind smooth cursor tracking on the floating WebGL preview wrapper once desktop hover mode is ready
+  useEffect(() => {
+    if (!isDesktopHoverMode || !isNearViewport || !previewRef.current) return;
+    gsap.set(previewRef.current, {
+      xPercent: -50,
+      yPercent: -50,
+      force3D: true,
+    });
+    moveX.current = gsap.quickTo(previewRef.current, "x", {
+      duration: 0.72,
+      ease: "power3.out",
+    });
+    moveY.current = gsap.quickTo(previewRef.current, "y", {
+      duration: 0.82,
+      ease: "power3.out",
+    });
+  }, [isDesktopHoverMode, isNearViewport]);
+
   useGSAP(
     (_, contextSafe) => {
       if (!isNearViewport) return;
       let isCancelled = false;
       const splits = [];
-
-      if (previewRef.current) {
-        gsap.set(previewRef.current, {
-          xPercent: -50,
-          yPercent: -50,
-          force3D: true,
-        });
-
-        moveX.current = gsap.quickTo(previewRef.current, "x", {
-          duration: 1.5,
-          ease: "power3.out",
-        });
-
-        moveY.current = gsap.quickTo(previewRef.current, "y", {
-          duration: 2,
-          ease: "power3.out",
-        });
-      }
 
       gsap.set(headerBorderRef.current, {
         scaleX: 0,
@@ -113,13 +122,38 @@ const Works = () => {
       const setupAnimations = contextSafe(() => {
         if (isCancelled || !sectionRef.current) return;
 
+        // Helper: create a pin-safe one-shot trigger WITHOUT `once: true` self-destruction
+        // so GSAP ScrollTrigger.refresh() never splices `_triggers` mid-loop (fixes `reading 'pin'` crash!).
+        const bindOnceTrigger = (triggerEl, start, playFn) => {
+          let hasPlayed = false;
+          const fire = () => {
+            if (hasPlayed || isCancelled) return;
+            hasPlayed = true;
+            playFn();
+          };
+          ScrollTrigger.create({
+            trigger: triggerEl,
+            start,
+            onEnter: fire,
+            onEnterBack: fire,
+          });
+          if (
+            triggerEl &&
+            triggerEl.getBoundingClientRect().top <= window.innerHeight * 0.92
+          ) {
+            fire();
+          }
+        };
+
         // 1. Works Bölüm Başlığı: Alt cümle KELİME KELİME, "Works" ana başlığı HARF HARF
         if (subtitleRef.current && mainTitleRef.current) {
           const subSplit = new SplitText(subtitleRef.current, {
             type: "words",
+            aria: "none",
           });
           const mainTitleSplit = new SplitText(mainTitleRef.current, {
             type: "chars",
+            aria: "none",
           });
           splits.push(subSplit, mainTitleSplit);
 
@@ -127,11 +161,7 @@ const Works = () => {
           gsap.set(mainTitleSplit.chars, { y: 60, opacity: 0, force3D: true });
 
           const headerTl = gsap.timeline({
-            scrollTrigger: {
-              trigger: contextRef.current,
-              start: "top 82%",
-              once: true,
-            },
+            paused: true,
             onComplete: () => {
               subSplit.revert();
               mainTitleSplit.revert();
@@ -169,6 +199,10 @@ const Works = () => {
               },
               "-=0.4",
             );
+
+          bindOnceTrigger(contextRef.current, "top 85%", () =>
+            headerTl.play(0),
+          );
         }
 
         // 2. Works Açıklama Cümlesi: KELİME KELİME
@@ -179,6 +213,7 @@ const Works = () => {
             const msgSplit = new SplitText(targets, {
               type: "lines, words",
               linesClass: "split-line overflow-hidden",
+              aria: "none",
             });
             splits.push(msgSplit);
 
@@ -189,11 +224,7 @@ const Works = () => {
             });
 
             const tL = gsap.timeline({
-              scrollTrigger: {
-                trigger: containerRef.current,
-                start: "top 82%",
-                once: true,
-              },
+              paused: true,
               onComplete: () => msgSplit.revert(),
             });
 
@@ -208,14 +239,15 @@ const Works = () => {
                 from: "start",
               },
             });
+
+            bindOnceTrigger(containerRef.current, "top 85%", () => tL.play(0));
           }
         }
 
-        // 3. Proje Kartları (Beğenilen kaydırdıkça tek tek gelen ScrollTrigger.batch korundu):
+        // 3. Proje Kartları (Kaydırdıkça tek tek gelen pin-safe ScrollTrigger):
         // Proje başlıkları (h2) HARF HARF, açıklama cümleleri (varsa) KELİME KELİME!
         const q = gsap.utils.selector(sectionRef);
         const items = q(".project-item");
-        const itemDataMap = new Map();
 
         items.forEach((item) => {
           const line = item.querySelector(".project-divider");
@@ -224,11 +256,11 @@ const Works = () => {
           const extras = item.querySelectorAll(".project-extra");
 
           const titleSplit = titleEl
-            ? new SplitText(titleEl, { type: "chars" })
+            ? new SplitText(titleEl, { type: "chars", aria: "none" })
             : null;
           const descSplit =
             descEl && getComputedStyle(descEl).display !== "none"
-              ? new SplitText(descEl, { type: "words" })
+              ? new SplitText(descEl, { type: "words", aria: "none" })
               : null;
 
           if (titleSplit) splits.push(titleSplit);
@@ -248,89 +280,78 @@ const Works = () => {
             gsap.set(extras, { y: 24, opacity: 0, force3D: true });
           }
 
-          itemDataMap.set(item, {
-            line,
-            titleSplit,
-            descEl,
-            descSplit,
-            extras,
+          const itemTl = gsap.timeline({
+            paused: true,
+            onComplete: () => {
+              if (titleSplit) titleSplit.revert();
+              if (descSplit) descSplit.revert();
+            },
           });
+
+          if (line) {
+            itemTl.to(line, {
+              scaleX: 1,
+              duration: 0.6,
+              ease: "expo.out",
+              force3D: true,
+            });
+          }
+
+          if (titleSplit) {
+            itemTl.to(
+              titleSplit.chars,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.5,
+                stagger: 0.018,
+                ease: "back.out(1.4)",
+                force3D: true,
+              },
+              line ? "-=0.42" : 0,
+            );
+          }
+
+          if (descSplit) {
+            if (descEl) {
+              itemTl.set(descEl, { opacity: 1 }, "-=0.35");
+            }
+            itemTl.to(
+              descSplit.words,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.45,
+                stagger: 0.012,
+                ease: "power2.out",
+                force3D: true,
+              },
+              "-=0.35",
+            );
+          }
+
+          if (extras.length) {
+            itemTl.to(
+              extras,
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.55,
+                stagger: 0.08,
+                ease: "power3.out",
+                force3D: true,
+              },
+              "-=0.35",
+            );
+          }
+
+          bindOnceTrigger(item, "top 88%", () => itemTl.play(0));
         });
 
-        ScrollTrigger.batch(items, {
-          start: "top 85%",
-          once: true,
-          onEnter: (batch) => {
-            batch.forEach((item, idx) => {
-              const data = itemDataMap.get(item);
-              if (!data) return;
-
-              const itemTl = gsap.timeline({
-                delay: idx * 0.16,
-                onComplete: () => {
-                  if (data.titleSplit) data.titleSplit.revert();
-                  if (data.descSplit) data.descSplit.revert();
-                },
-              });
-
-              if (data.line) {
-                itemTl.to(data.line, {
-                  scaleX: 1,
-                  duration: 0.6,
-                  ease: "expo.out",
-                  force3D: true,
-                });
-              }
-
-              if (data.titleSplit) {
-                itemTl.to(
-                  data.titleSplit.chars,
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: 0.5,
-                    stagger: 0.018,
-                    ease: "back.out(1.4)",
-                    force3D: true,
-                  },
-                  data.line ? "-=0.42" : 0,
-                );
-              }
-
-              if (data.descSplit) {
-                if (data.descEl) {
-                  itemTl.set(data.descEl, { opacity: 1 }, "-=0.35");
-                }
-                itemTl.to(
-                  data.descSplit.words,
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: 0.45,
-                    stagger: 0.012,
-                    ease: "power2.out",
-                    force3D: true,
-                  },
-                  "-=0.35",
-                );
-              }
-
-              if (data.extras.length) {
-                itemTl.to(
-                  data.extras,
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: 0.55,
-                    stagger: 0.08,
-                    ease: "power3.out",
-                    force3D: true,
-                  },
-                  "-=0.35",
-                );
-              }
-            });
-          },
+        requestAnimationFrame(() => {
+          if (!isCancelled) {
+            ScrollTrigger.sort();
+          }
         });
       });
 
@@ -348,10 +369,9 @@ const Works = () => {
   );
 
   const clampPreviewX = (rawX, containerWidth) => {
-    const previewWidth = previewRef.current?.offsetWidth || 560;
-    const halfW = previewWidth * 0.5;
-    const margin = 24;
-    if (containerWidth <= previewWidth + margin * 2) {
+    const halfW = previewCardW * 0.5;
+    const margin = 28;
+    if (containerWidth <= previewCardW + margin * 2) {
       return containerWidth * 0.5;
     }
     return Math.max(halfW + margin, Math.min(containerWidth - halfW - margin, rawX));
@@ -361,16 +381,27 @@ const Works = () => {
     if (!isDesktopHoverMode) return;
     soundManager.playButtonHover();
     const wasHidden = currentIndex === null;
-    setCurrentIndex(index);
 
-    if (wasHidden && previewRef.current && listRef.current && e) {
+    if (previewRef.current && listRef.current && e) {
       const rect = listRef.current.getBoundingClientRect();
-      const x = clampPreviewX(e.clientX - rect.left, rect.width);
+      const rawX = e.clientX - rect.left;
+      const x = clampPreviewX(rawX, rect.width);
       const y = e.clientY - rect.top;
+      const normX = (rawX / Math.max(1, rect.width)) * 2 - 1;
+      sweepOriginRef.current = computeBroomSweepOrigin(normX);
+      lastClientMouseRef.current = { x: e.clientX, y: e.clientY };
+
       mouse.current.x = x;
       mouse.current.y = y;
-      gsap.set(previewRef.current, { x, y });
+      if (wasHidden) {
+        gsap.set(previewRef.current, { x, y });
+      } else {
+        moveX.current?.(x);
+        moveY.current?.(y);
+      }
     }
+
+    setCurrentIndex(index);
 
     const el = overlaysRef.current[index];
     if (!el) return;
@@ -387,21 +418,10 @@ const Works = () => {
         duration: 0.15,
       },
     );
-
-    if (previewRef.current) {
-      gsap.to(previewRef.current, {
-        opacity: 1,
-        scale: 1,
-        duration: 0.4,
-        ease: "power2.out",
-        overwrite: "auto",
-      });
-    }
   };
 
   const handleMouseLeave = (index) => {
     if (!isDesktopHoverMode) return;
-    setCurrentIndex(null);
 
     const el = overlaysRef.current[index];
     if (!el) return;
@@ -411,23 +431,31 @@ const Works = () => {
       ease: "power2.out",
       duration: 0.15,
     });
+  };
 
-    if (previewRef.current) {
-      gsap.to(previewRef.current, {
-        opacity: 0,
-        scale: 0.95,
-        duration: 0.35,
-        ease: "power2.out",
-        overwrite: "auto",
-      });
-    }
+  const handleListMouseLeave = () => {
+    if (!isDesktopHoverMode) return;
+    setCurrentIndex(null);
   };
 
   const handleMouseMove = (e) => {
     if (!isDesktopHoverMode || !moveX.current || !moveY.current) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    mouse.current.x = clampPreviewX(e.clientX - rect.left, rect.width);
+    const rawX = e.clientX - rect.left;
+    const normX = (rawX / Math.max(1, rect.width)) * 2 - 1;
+    sweepOriginRef.current = computeBroomSweepOrigin(normX);
+
+    const dx = e.clientX - lastClientMouseRef.current.x;
+    const dy = e.clientY - lastClientMouseRef.current.y;
+    lastClientMouseRef.current = { x: e.clientX, y: e.clientY };
+    if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
+      velocityRef.current.x = Math.max(-1.2, Math.min(1.2, dx * 0.042));
+      velocityRef.current.y = Math.max(-1.2, Math.min(1.2, -dy * 0.042));
+      previewApiRef.current?.wake();
+    }
+
+    mouse.current.x = clampPreviewX(rawX, rect.width);
     mouse.current.y = e.clientY - rect.top;
     moveX.current(mouse.current.x);
     moveY.current(mouse.current.y);
@@ -490,23 +518,16 @@ const Works = () => {
           isDesktopHoverMode ? "gap-2" : "gap-0"
         } font-extralight`}
         onMouseMove={handleMouseMove}
+        onMouseLeave={handleListMouseLeave}
       >
         {projects.map((project, index) => (
-          <div
+          <article
             onMouseEnter={(e) => handleMouseEnter(index, e)}
             onMouseLeave={() => handleMouseLeave(index)}
             key={project.id}
             className={`project-item relative flex flex-col cursor-pointer group ${
               isDesktopHoverMode ? "py-5" : ""
             }`}
-            onClick={() => {
-              if (!project.disabled && project.href) {
-                window.open(project.href, "_blank", "noopener,noreferrer");
-              }
-            }}
-            style={{
-              cursor: project.disabled ? "not-allowed" : "pointer",
-            }}
           >
             {isDesktopHoverMode ? (
               <>
@@ -517,14 +538,42 @@ const Works = () => {
                   className="absolute inset-0 block duration-200 bg-black -z-10 clip-path"
                 />
 
-                <div className="text-[32px] leading-snug flex justify-between items-center gap-3 section-px group-hover:text-white group-hover:pl-16 group-hover:pr-14 duration-500 transition-all overflow-hidden">
-                  <h2 className="project-title">{project.name}</h2>
-                  <span className="project-extra shrink-0">
-                    <Icon
-                      icon="jam:arrow-square-up-right-f"
-                      className="size-8"
-                    />
-                  </span>
+                <div className="text-[32px] leading-snug flex justify-between items-center gap-4 section-px group-hover:text-white group-hover:pl-16 group-hover:pr-14 duration-500 transition-all">
+                  <a
+                    href={project.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${project.name} — ${project.isRepoOnly ? "View on GitHub" : "Open live project"}`}
+                    className="flex-1 min-w-0 focus-visible:outline-none focus-visible:underline after:absolute after:inset-0 after:z-10"
+                  >
+                    <h2 className="project-title overflow-hidden">{project.name}</h2>
+                  </a>
+                  <div className="project-extra relative z-20 flex items-center gap-3 shrink-0">
+                    {project.github && !project.isRepoOnly && (
+                      <a
+                        href={project.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        onMouseEnter={() => soundManager.playButtonHover()}
+                        aria-label={`${project.name} GitHub repository`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-black/25 px-3 py-1 text-xs uppercase tracking-[0.16em] text-black/80 transition-colors duration-300 group-hover:border-white/35 group-hover:text-white/90 hover:!border-gold hover:!text-gold"
+                      >
+                        <Icon icon="mdi:github" className="size-4" />
+                        <span>GitHub</span>
+                      </a>
+                    )}
+                    <span aria-hidden="true">
+                      <Icon
+                        icon={
+                          project.isRepoOnly
+                            ? "mdi:github"
+                            : "jam:arrow-square-up-right-f"
+                        }
+                        className="size-8"
+                      />
+                    </span>
+                  </div>
                 </div>
 
                 <div className="project-divider w-full h-0.5 bg-black/80 my-2" />
@@ -546,20 +595,43 @@ const Works = () => {
                 <div className="project-divider w-full h-0.5 bg-black/80" />
                 <div className="section-px py-6 md:py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 md:gap-8">
                   <div className="flex flex-col justify-between flex-1 min-w-0 gap-3">
-                    <div className="flex items-start justify-between gap-3 overflow-hidden">
-                      <h2 className="project-title text-[20px] sm:text-[24px] md:text-[26px] leading-snug font-light break-normal">
-                        {project.name}
-                      </h2>
-                      <span className="project-extra shrink-0 mt-1">
-                        <Icon
-                          icon="jam:arrow-square-up-right-f"
-                          className={`size-6 sm:size-7 transition-transform duration-300 ${
-                            project.disabled
-                              ? "opacity-35"
-                              : "group-active:translate-x-0.5 group-active:-translate-y-0.5"
-                          }`}
-                        />
-                      </span>
+                    <div className="flex items-start justify-between gap-3">
+                      <a
+                        href={project.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${project.name} — ${project.isRepoOnly ? "View on GitHub" : "Open live project"}`}
+                        className="flex-1 min-w-0 focus-visible:outline-none focus-visible:underline after:absolute after:inset-0 after:z-10"
+                      >
+                        <h2 className="project-title overflow-hidden text-[20px] sm:text-[24px] md:text-[26px] leading-snug font-light break-normal">
+                          {project.name}
+                        </h2>
+                      </a>
+                      <div className="project-extra relative z-20 flex items-center gap-2 shrink-0 mt-0.5">
+                        {project.github && !project.isRepoOnly && (
+                          <a
+                            href={project.github}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`${project.name} GitHub repository`}
+                            className="inline-flex items-center gap-1 rounded-full border border-black/25 px-2.5 py-1 text-[11px] uppercase tracking-[0.12em] text-black/80 active:border-gold active:text-gold"
+                          >
+                            <Icon icon="mdi:github" className="size-3.5" />
+                            <span>GitHub</span>
+                          </a>
+                        )}
+                        <span aria-hidden="true">
+                          <Icon
+                            icon={
+                              project.isRepoOnly
+                                ? "mdi:github"
+                                : "jam:arrow-square-up-right-f"
+                            }
+                            className="size-6 sm:size-7 transition-transform duration-300 group-active:translate-x-0.5 group-active:-translate-y-0.5"
+                          />
+                        </span>
+                      </div>
                     </div>
 
                     <p className="project-desc hidden sm:line-clamp-3 max-h-[4.8em] overflow-hidden text-sm md:text-base text-black/70 leading-relaxed font-light">
@@ -590,27 +662,24 @@ const Works = () => {
                 </div>
               </div>
             )}
-          </div>
+          </article>
         ))}
 
-        {/* Desktop floating preview image (all 5 pre-decoded WebPs kept hot via opacity layers for 0ms instant hover) */}
-        {isDesktopHoverMode && (
+        {/* Desktop floating WebGL Genie distortion preview (Preset 3: Sinematik İvmeli Süpürge, 0% GPU when idle!) */}
+        {isDesktopHoverMode && isNearViewport && (
           <div
             ref={previewRef}
-            className="absolute top-0 left-0 z-30 overflow-hidden lg:w-[560px] xl:w-[720px] aspect-video rounded-2xl border border-black/15 shadow-2xl pointer-events-none block opacity-0 scale-0 bg-black will-change-transform"
+            className="absolute top-0 left-0 z-30 pointer-events-none will-change-transform"
           >
-            {projects.map((project, idx) => (
-              <img
-                key={project.id}
-                src={project.image}
-                alt={project.name}
-                loading="eager"
-                decoding="sync"
-                className={`absolute inset-0 object-cover w-full h-full transition-opacity duration-150 ${
-                  currentIndex === idx ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            ))}
+            <WorksDistortionPreview
+              projects={projects}
+              activeIndex={currentIndex}
+              velocityRef={velocityRef}
+              sweepOriginRef={sweepOriginRef}
+              apiRef={previewApiRef}
+              cardWidth={previewCardW}
+              cardHeight={previewCardH}
+            />
           </div>
         )}
       </div>

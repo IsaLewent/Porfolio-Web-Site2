@@ -1,5 +1,11 @@
 import * as THREE from "three";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import {
@@ -82,7 +88,14 @@ export const PaperBurnPlane = ({
     // Immediately dispose temporary bake resources
     bakeGeo.dispose();
     bakeMat.dispose();
-  }, [gl, bakedTarget, preset.noiseScale, preset.warpStrength, size.width, size.height]);
+  }, [
+    gl,
+    bakedTarget,
+    preset.noiseScale,
+    preset.warpStrength,
+    size.width,
+    size.height,
+  ]);
 
   // Adaptive 3D subdivided plane for heat-curl vertex lift
   const geometry = useMemo(

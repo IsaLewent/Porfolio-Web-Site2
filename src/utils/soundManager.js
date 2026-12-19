@@ -240,6 +240,16 @@ class SoundManager {
     this._notifyState();
   }
 
+  setEnabled(enabled) {
+    this.config.enabled = Boolean(enabled);
+    if (!this.config.enabled) {
+      this.stopAllEffects(0.12);
+    }
+    this.syncMasterGain();
+    this._notifyState();
+    return this.config.enabled;
+  }
+
   stopEffect(key, fadeOutSec = 0.08) {
     const entries = this.activeNodes.get(key);
     if (!entries || !entries.size) return;

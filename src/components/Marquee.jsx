@@ -231,7 +231,7 @@ const Marquee = ({
   return (
     <div
       ref={containerRef}
-      className={`overflow-hidden w-full h-20 md:h-[100px] marquee-text-responsive flex items-center font-extralight uppercase whitespace-nowrap ${className}`}
+      className={`shrink-0 overflow-hidden w-full h-[clamp(3.25rem,11dvh,6rem)] marquee-text-responsive flex items-center font-extralight uppercase whitespace-nowrap ${className}`}
     >
       <div className="flex items-center justify-center">
         {items.map((text, index) => (
