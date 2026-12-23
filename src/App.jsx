@@ -15,12 +15,17 @@ import { LoadingProvider } from "./components/LoadingContext";
 import StatsMonitor from "./components/StatsMonitor";
 import IntroExperience from "./components/intro/IntroExperience";
 import ScrollStabilizer from "./components/ScrollStabilizer";
+import HeroConceptLab from "./components/HeroConceptLab";
 import soundManager from "./utils/soundManager";
 
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
 const App = () => {
+  const isHeroLab =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).has("hero-lab");
+
   // Bind global Web Audio unlock on first gesture + preload tiny 4KB locked buttonHover MP3
   useEffect(() => {
     soundManager.bindAutoUnlock();
@@ -28,6 +33,7 @@ const App = () => {
   }, []);
 
   useGSAP(() => {
+    if (isHeroLab) return;
     const isTouchDevice =
       ScrollTrigger.isTouch === 1 ||
       window.matchMedia("(pointer: coarse)").matches;
@@ -44,7 +50,11 @@ const App = () => {
       smoother.scrollTop(0);
       smoother.paused(true);
     }
-  }, []);
+  }, [isHeroLab]);
+
+  if (isHeroLab) {
+    return <HeroConceptLab />;
+  }
 
   return (
     <LoadingProvider>
