@@ -15,6 +15,8 @@ export const CameraCurveController = ({
   active = false,
   readyIdle = false,
   parallaxPreset = null,
+  holdRef = null,
+  holdPreset = null,
   onComplete,
 }) => {
   const { camera, size } = useThree();
@@ -165,21 +167,34 @@ export const CameraCurveController = ({
     };
   }, [readyIdle, parallaxPreset]);
 
-  // Gentle organic idle breathing + optional framerate-independent damped 3D parallax
+  // Gentle organic idle breathing + optional damped 3D parallax + synchronized Hold camera tension pull
   useFrame((_, delta) => {
     if (!readyIdle) return;
     const dt = Math.min(delta, 0.05);
     idleTimeRef.current += dt;
     const t = idleTimeRef.current;
 
-    const breathX = Math.sin(t * 0.45) * 0.07;
-    const breathY = Math.cos(t * 0.35) * 0.05;
-    const breathZ = Math.sin(t * 0.3) * 0.04;
+    const hold = holdRef ? holdRef.current : 0;
+    const holdDampen = 1 - hold * 0.65;
+    const pullZ = holdPreset ? hold * holdPreset.cameraPullZ : 0;
+    const targetFov =
+      preset.endFov + (holdPreset ? hold * holdPreset.cameraFovBoost : 0);
+
+    if (Math.abs(camera.fov - targetFov) > 0.01) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+
+    const breathX = Math.sin(t * 0.45) * 0.07 * holdDampen;
+    const breathY = Math.cos(t * 0.35) * 0.05 * holdDampen;
+    const breathZ = Math.sin(t * 0.3) * 0.04 * holdDampen;
 
     if (parallaxPreset) {
       const dampAlpha = 1 - Math.exp(-parallaxPreset.parallaxDamp * dt);
-      const targetX = pointerTargetRef.current.x * parallaxPreset.parallaxX;
-      const targetY = pointerTargetRef.current.y * parallaxPreset.parallaxY;
+      const targetX =
+        pointerTargetRef.current.x * parallaxPreset.parallaxX * holdDampen;
+      const targetY =
+        pointerTargetRef.current.y * parallaxPreset.parallaxY * holdDampen;
       parallaxCurrentRef.current.x +=
         (targetX - parallaxCurrentRef.current.x) * dampAlpha;
       parallaxCurrentRef.current.y +=
@@ -187,14 +202,18 @@ export const CameraCurveController = ({
 
       const px = parallaxCurrentRef.current.x;
       const py = parallaxCurrentRef.current.y;
-      camera.position.set(breathX + px, breathY + py, frontZ + breathZ);
+      camera.position.set(breathX + px, breathY + py, frontZ + breathZ - pullZ);
       camera.lookAt(
-        px * (parallaxPreset.parallaxLookOffset / Math.max(0.01, parallaxPreset.parallaxX)),
-        py * (parallaxPreset.parallaxLookOffset / Math.max(0.01, parallaxPreset.parallaxY)),
+        px *
+          (parallaxPreset.parallaxLookOffset /
+            Math.max(0.01, parallaxPreset.parallaxX)),
+        py *
+          (parallaxPreset.parallaxLookOffset /
+            Math.max(0.01, parallaxPreset.parallaxY)),
         0,
       );
     } else {
-      camera.position.set(breathX, breathY, frontZ + breathZ);
+      camera.position.set(breathX, breathY, frontZ + breathZ - pullZ);
       camera.lookAt(0, 0, 0);
     }
   });

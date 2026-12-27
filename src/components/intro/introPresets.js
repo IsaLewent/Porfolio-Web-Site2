@@ -57,8 +57,9 @@ export const PARTICLE_STAGE2_LOCKED = {
 };
 
 /**
- * Kilitlenen Parçacık Aşama 3 Profili (Örnek 2 · Güçlü Çekirdek Kilitlenmesi):
- * - Masaüstünde (ve fareli ortamlarda) 3D kamera paralaksı + %21 manyetik daralma, 1.95× ivme & erimiş kehribar parıltı
+ * Kilitlenen Parçacık Aşama 3 Profili (Hover Ön-Kilitlenme + 3D Kamera Paralaksı):
+ * - Masaüstünde butona hover olunca nişangah köşeleriyle eş zamanlı %11 manyetik yaklaşma,
+ *   1.45× yörünge hızlanması ve sıcak kehribar ön-parıltısı oluşturur (hold fazına drama alanı bırakır).
  * - Mobilde (`isPhone`) ve dokunmatik (`pointerType === "touch"`) etkileşimde sıfır yükle devre dışı bırakılır.
  */
 export const PARTICLE_STAGE3_LOCKED = {
@@ -69,14 +70,29 @@ export const PARTICLE_STAGE3_LOCKED = {
   parallaxY: 0.302,
   parallaxLookOffset: 0.108,
   parallaxDamp: 5.5,
-  hoverContract: 0.21,
-  hoverSpeedBoost: 0.95,
+  hoverContract: 0.11,
+  hoverSpeedBoost: 0.45,
   hoverColor: [1.0, 0.72, 0.22],
-  hoverColorMix: 0.62,
-  hoverLumaBoost: 0.26,
-  hoverInDuration: 0.5,
-  hoverOutDuration: 0.85,
+  hoverColorMix: 0.36,
+  hoverLumaBoost: 0.14,
+  hoverInDuration: 0.42,
+  hoverOutDuration: 0.68,
   hoverEase: "power3.out",
+};
+
+/**
+ * Çift Kapaklı Teknik Kilit Hold Senkronizasyonu (Tüm cihazlarda 0 ekstra doku yükü):
+ * - Basılı tuttukça (0 -> 1) buton kapaklarıyla aynı karede parçacıkları ek %22 merkeze çeker
+ *   (hover ile birlikte toplam %33 çekirdek daralması), yörüngeyi ivmelendirir, erimiş altın
+ *   parıltıyı artırır ve kamerayı portal dalışına hazırlayan ince Z/FOV gerilimi uygular.
+ */
+export const PARTICLE_HOLD_SYNC = {
+  holdContract: 0.22,
+  holdSpeedBoost: 1.25,
+  holdColorMix: 0.56,
+  holdLumaBoost: 0.38,
+  cameraPullZ: 0.34,
+  cameraFovBoost: 3.5,
 };
 
 /**

@@ -118,6 +118,7 @@ const Marquee = ({
   icon = "mdi:star-four-points",
   iconClassname = undefined,
   reverse = false,
+  ...rest
 }) => {
   const containerRef = useRef(null);
   const itemsRef = useRef([]);
@@ -231,6 +232,7 @@ const Marquee = ({
   return (
     <div
       ref={containerRef}
+      {...rest}
       className={`shrink-0 overflow-hidden w-full h-[clamp(3.25rem,11dvh,6rem)] marquee-text-responsive flex items-center font-extralight uppercase whitespace-nowrap ${className}`}
     >
       <div className="flex items-center justify-center">

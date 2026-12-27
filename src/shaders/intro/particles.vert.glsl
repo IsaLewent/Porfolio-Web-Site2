@@ -17,6 +17,9 @@ uniform float uHover;
 uniform vec3 uHoverColor;
 uniform float uHoverColorMix;
 uniform float uHoverLumaBoost;
+uniform float uHold;
+uniform float uHoldColorMix;
+uniform float uHoldLumaBoost;
 
 attribute vec2 referenceUVs;
 
@@ -45,10 +48,12 @@ void main() {
         // Persistent decaying golden trail on mouse/touch interaction (from FBO pos.w)
         float pointerEnergy = clamp(gpgpuPosition.w, 0.0, 1.0);
         vec3 finalTint = mix(baseTint, uPointerColor, smoothstep(0.02, 0.65, pointerEnergy));
-        // ENTER hover magnetic gold warm-shift & subtle luminous energization
-        finalTint = mix(finalTint, uHoverColor, uHover * uHoverColorMix * (1.0 - radialT * 0.35));
+        // Synchronized two-tier Hover (warm pre-lock) + Hold (molten gold surge) energization
+        float lockColorMix = clamp(uHover * uHoverColorMix + uHold * uHoldColorMix, 0.0, 0.95);
+        finalTint = mix(finalTint, uHoverColor, lockColorMix * (1.0 - radialT * 0.3));
         float nearLensFade = smoothstep(0.12, 0.65, -mvPosition.z);
-        float finalLuma = (baseLuma * (1.0 + orbitalSpeed * 0.18) + pointerEnergy * uPointerBoost) * (1.0 + uHover * uHoverLumaBoost);
+        float lockLumaBoost = uHover * uHoverLumaBoost + uHold * uHoldLumaBoost;
+        float finalLuma = (baseLuma * (1.0 + orbitalSpeed * 0.18) + pointerEnergy * uPointerBoost) * (1.0 + lockLumaBoost);
 
         vColor = finalTint * finalLuma * nearLensFade;
     } else {

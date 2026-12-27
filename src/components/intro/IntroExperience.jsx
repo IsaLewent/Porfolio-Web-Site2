@@ -18,6 +18,7 @@ import ParticlesCircleScene from "./ParticlesCircleScene";
 import { CameraCurveController } from "./CameraCurveStage";
 import {
   CAMERA_CURVE_PRESET,
+  PARTICLE_HOLD_SYNC,
   PARTICLE_STAGE1_LOCKED,
   PARTICLE_STAGE2_LOCKED,
   PARTICLE_STAGE3_LOCKED,
@@ -271,6 +272,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
   const particlesFboPausedRef = useRef(false);
   const particlesSpreadRef = useRef(0);
   const particlesHoverRef = useRef(0);
+  const particlesHoldRef = useRef(0);
   const enterHoverTweenRef = useRef(null);
   const assetProgressRef = useRef(assetProgress);
   const assetsReadyRef = useRef(assetsReady);
@@ -483,7 +485,8 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     return () => spreadTween.kill();
   }, [cameraState]);
 
-  // Stage 3 locked hover magnetism tween (0 <-> 1) + desktop-only ENTER kinetic spark hover audio
+  // Stage 3 locked hover magnetism tween (0 <-> 1, synced to Split Shutter corner-bracket lock!)
+  // + desktop-only ENTER hover spark audio; Hold progress (particlesHoldRef 0 -> 1) stacks smoothly on top!
   useEffect(() => {
     if (enterHoverTweenRef.current) {
       enterHoverTweenRef.current.kill();
@@ -497,11 +500,12 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
 
     if (cameraState === "waiting" || cameraState === "done") {
       particlesHoverRef.current = 0;
+      particlesHoldRef.current = 0;
       return;
     }
 
     if (cameraState !== "ready") {
-      // Preserve live hover tension seamlessly into Stage 4 dive (no abrupt 1-frame snap on click!)
+      // Preserve live hover + hold tension seamlessly into Stage 4 dive (no abrupt 1-frame snap!)
       return;
     }
 
@@ -536,6 +540,10 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
       }
     };
   }, [activeStage3Preset, isEnterHoverAudioEnabled, cameraState, isEnterHovered]);
+
+  const handleShutterHoldProgress = useCallback((progress) => {
+    particlesHoldRef.current = progress;
+  }, []);
 
   // Preload & off-thread decode all Works WebP images during Loading screen so hover & scroll reveal are 0ms instant!
   useEffect(() => {
@@ -728,18 +736,6 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
     setCameraState("entering");
   }, [cameraState]);
 
-  // Allow keyboard Enter press once ENTER button is ready
-  useEffect(() => {
-    if (cameraState !== "ready") return;
-    const onKeyDown = (e) => {
-      if (e.key === "Enter") {
-        handleEnterClick();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cameraState, handleEnterClick]);
-
   const handleWakeHero = useCallback(() => {
     // Reveal lightweight Hero DOM typography inside the wide-open portal while keeping Hero WebGL asleep
     // until handlePortalComplete freezes Intro WebGL (strictly 1 WebGL context active at a time!)
@@ -824,10 +820,12 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
                 colorPreset={PARTICLE_STAGE2_LOCKED}
                 hoverRef={activeStage3Preset ? particlesHoverRef : null}
                 hoverPreset={activeStage3Preset}
+                holdRef={particlesHoldRef}
+                holdPreset={PARTICLE_HOLD_SYNC}
               />
             )}
 
-            {/* Stage 3 Overhead Camera Curve (Preset 1 Sinematik Fren + non-mobile 3D parallax) */}
+            {/* Stage 3 Overhead Camera Curve (Preset 1 Sinematik Fren + non-mobile 3D parallax + Hold tension pull) */}
             {(cameraState === "waiting" ||
               cameraState === "curve" ||
               cameraState === "ready") && (
@@ -835,6 +833,8 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
                 active={cameraState === "curve"}
                 readyIdle={cameraState === "ready"}
                 parallaxPreset={activeStage3Preset}
+                holdRef={particlesHoldRef}
+                holdPreset={PARTICLE_HOLD_SYNC}
                 onComplete={handleCurveComplete}
               />
             )}
@@ -881,7 +881,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
         />
       )}
 
-      {/* Editorial Centered ENTER Button (Variant 5: diagonal paper wipe + rotating ✦ stars + 3D rolling Amiamie letters) */}
+      {/* Responsive Split Shutter Hold-to-Enter Technical Lock */}
       <div
         className={`fixed inset-0 z-30 flex items-center justify-center pointer-events-none transition-all duration-500 ${
           cameraState === "ready"
@@ -893,6 +893,7 @@ export const IntroExperience = ({ portalPresetId = 1 }) => {
           id="intro-enter-btn"
           ready={cameraState === "ready"}
           onClick={handleEnterClick}
+          onHoldProgress={handleShutterHoldProgress}
           onHoverChange={(hovered) => {
             if (activeStage3Preset) setIsEnterHovered(hovered);
           }}

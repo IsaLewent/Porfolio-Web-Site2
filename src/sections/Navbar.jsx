@@ -2,22 +2,29 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { socials } from "../constants";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { LoadingContext } from "../components/LoadingContext";
 import RollingHoverLink from "../components/RollingHoverLink";
 import soundManager from "../utils/soundManager";
 
+gsap.registerPlugin(ScrollTrigger);
+
 const Navbar = () => {
   const { isLoaded } = useContext(LoadingContext);
   const navRef = useRef(null);
+  const burgerRef = useRef(null);
   const linksRef = useRef([]);
   const contactRef = useRef(null);
   const toplineRef = useRef(null);
+  const middlelineRef = useRef(null);
   const bottomlineref = useRef(null);
   const tl = useRef(null);
   const iconTl = useRef(null);
+  const isOverDarkRef = useRef(false);
   const [isOpen, setIsopen] = useState(false);
   const [showBurger, setShowBurger] = useState(true);
+  const [isOverDark, setIsOverDark] = useState(false);
 
   useGSAP(() => {
     gsap.set(navRef.current, {
@@ -69,21 +76,83 @@ const Navbar = () => {
       .timeline({ paused: true })
       .to(toplineRef.current, {
         rotate: -45,
-        y: 3.3,
+        y: 8,
         duration: 0.3,
         ease: "power2.inOut",
       })
       .to(
+        middlelineRef.current,
+        {
+          scaleX: 0,
+          opacity: 0,
+          duration: 0.2,
+          ease: "power2.inOut",
+        },
+        "<",
+      )
+      .to(
         bottomlineref.current,
         {
           rotate: 45,
-          y: -3.3,
+          y: -8,
           duration: 0.3,
-          ease: "power2.out",
+          ease: "power2.inOut",
         },
         "<",
       );
   }, []);
+
+  // Background-aware contrast detection: smoothly flips hamburger between
+  // Black bg + White 3 lines (over light sections) and White bg + Black 3 lines (over dark sections/marquees).
+  // Syncs natively with GSAP ScrollSmoother & pinned ContactSummary with zero idle CPU cost.
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    const darkEls = Array.from(
+      document.querySelectorAll('[data-burger-theme="dark"]'),
+    );
+    if (!darkEls.length) return;
+
+    const checkContrast = () => {
+      const btn = burgerRef.current;
+      if (!btn) return;
+      const cy = btn.offsetTop + btn.offsetHeight * 0.5;
+      const cx = btn.offsetLeft + btn.offsetWidth * 0.5;
+      let overDark = false;
+      for (let i = 0; i < darkEls.length; i++) {
+        const rect = darkEls[i].getBoundingClientRect();
+        if (
+          rect.top <= cy &&
+          rect.bottom >= cy &&
+          rect.left <= cx &&
+          rect.right >= cx
+        ) {
+          overDark = true;
+          break;
+        }
+      }
+      if (overDark !== isOverDarkRef.current) {
+        isOverDarkRef.current = overDark;
+        setIsOverDark(overDark);
+      }
+    };
+
+    const st = ScrollTrigger.create({
+      start: 0,
+      end: "max",
+      onUpdate: checkContrast,
+    });
+
+    ScrollTrigger.addEventListener("refresh", checkContrast);
+    window.addEventListener("resize", checkContrast, { passive: true });
+    checkContrast();
+
+    return () => {
+      st.kill();
+      ScrollTrigger.removeEventListener("refresh", checkContrast);
+      window.removeEventListener("resize", checkContrast);
+    };
+  }, [isLoaded]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -213,10 +282,15 @@ const Navbar = () => {
         </div>
       </nav>
       <div
+        ref={burgerRef}
+        id="nav-hamburger-btn"
+        data-contrast-mode={isOpen || isOverDark ? "light" : "dark"}
         role="button"
         tabIndex={isLoaded ? 0 : -1}
         aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
-        className={`fixed z-[65] flex flex-col items-center justify-center gap-1 w-14 h-14 bg-black rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 transition-[transform,opacity] duration-300 ease-out will-change-transform ${
+        className={`fixed z-[65] flex flex-col items-center justify-center gap-1.5 w-14 h-14 rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 shadow-[0_4px_20px_rgba(0,0,0,0.18)] transition-[transform,opacity,background-color] duration-300 ease-out will-change-transform ${
+          isOpen || isOverDark ? "bg-white" : "bg-black"
+        } ${
           isLoaded ? "cursor-pointer pointer-events-auto" : "pointer-events-none"
         }`}
         onPointerEnter={(e) => {
@@ -243,11 +317,21 @@ const Navbar = () => {
       >
         <span
           ref={toplineRef}
-          className="h-0.5 w-10 md:w-12 bg-white rounded-full"
+          className={`h-0.5 w-7 md:w-9 lg:w-10 rounded-full transition-colors duration-300 ease-out ${
+            isOpen || isOverDark ? "bg-black" : "bg-white"
+          }`}
+        />
+        <span
+          ref={middlelineRef}
+          className={`h-0.5 w-7 md:w-9 lg:w-10 rounded-full transition-colors duration-300 ease-out ${
+            isOpen || isOverDark ? "bg-black" : "bg-white"
+          }`}
         />
         <span
           ref={bottomlineref}
-          className="h-0.5 w-10 md:w-12 bg-white rounded-full"
+          className={`h-0.5 w-7 md:w-9 lg:w-10 rounded-full transition-colors duration-300 ease-out ${
+            isOpen || isOverDark ? "bg-black" : "bg-white"
+          }`}
         />
       </div>
     </>

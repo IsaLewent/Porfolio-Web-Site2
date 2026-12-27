@@ -101,7 +101,12 @@ const ContactSummary = () => {
       ref={containerRef}
       className="relative flex flex-col items-center justify-between h-dvh gap-y-3 sm:gap-y-5 lg:gap-y-8 py-4 sm:py-6 lg:py-10 overflow-hidden"
     >
-      <Marquee items={items} reverse={false} className="text-white bg-black" />
+      <Marquee
+        items={items}
+        reverse={false}
+        className="text-white bg-black"
+        data-burger-theme="dark"
+      />
 
       <div
         ref={paragraphRef}

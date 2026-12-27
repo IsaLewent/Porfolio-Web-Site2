@@ -39,16 +39,18 @@ export const ParticlesCircleScene = ({
   colorPreset = null,
   hoverRef = null,
   hoverPreset = null,
+  holdRef = null,
+  holdPreset = null,
 }) => {
   const { gl, camera, size } = useThree();
   const simRef = useRef(null);
   const elapsedRef = useRef(0);
   const fboAccumulatorRef = useRef(0);
   const warmupTicksRef = useRef(0);
-  const mouse3DRef = useRef(new THREE.Vector3(-9999, -9999, 0));
-  const raycasterRef = useRef(new THREE.Raycaster());
-  const pointerNdcRef = useRef(new THREE.Vector2(-9999, -9999));
-  const planeRef = useRef(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0));
+  // Zero-allocation matrix-based 3D camera ray (eliminates Raycaster + z=0 hit-plane completely!)
+  const rayOriginRef = useRef(new THREE.Vector3(0, 0, 10));
+  const rayDirRef = useRef(new THREE.Vector3(0, 0, -1));
+  const pointerNdcRef = useRef({ x: 0, y: 0, targetActive: 0, active: 0 });
 
   const configRef = useRef({
     spreadLag,
@@ -58,6 +60,7 @@ export const ParticlesCircleScene = ({
     zSpeed,
     colorPreset,
     hoverPreset,
+    holdPreset,
   });
 
   // CPU-backed points geometry + shader material (Three.js safely re-uploads if StrictMode disposes)
@@ -121,11 +124,14 @@ export const ParticlesCircleScene = ({
         uHover: { value: 0.0 },
         uHoverColor: {
           value: new THREE.Vector3(
-            ...(hoverPreset?.hoverColor || [1.0, 0.78, 0.32]),
+            ...(hoverPreset?.hoverColor || [1.0, 0.72, 0.22]),
           ),
         },
         uHoverColorMix: { value: hoverPreset?.hoverColorMix ?? 0.0 },
         uHoverLumaBoost: { value: hoverPreset?.hoverLumaBoost ?? 0.0 },
+        uHold: { value: 0.0 },
+        uHoldColorMix: { value: holdPreset?.holdColorMix ?? 0.0 },
+        uHoldLumaBoost: { value: holdPreset?.holdLumaBoost ?? 0.0 },
       },
       // Pure optical additive blending preserving transparent portal alpha channel
       blending: THREE.CustomBlending,
@@ -210,7 +216,13 @@ export const ParticlesCircleScene = ({
         : 1.0;
     positionVariable.material.uniforms.uTime = { value: 0.0 };
     positionVariable.material.uniforms.uInfo = { value: infoVariableTexture };
-    positionVariable.material.uniforms.uMouse = { value: mouse3DRef.current };
+    positionVariable.material.uniforms.uRayOrigin = {
+      value: rayOriginRef.current,
+    };
+    positionVariable.material.uniforms.uRayDir = {
+      value: rayDirRef.current,
+    };
+    positionVariable.material.uniforms.uPointerActive = { value: 0.0 };
     positionVariable.material.uniforms.uSpread = { value: initialSpread };
     positionVariable.material.uniforms.uSpreadLag = { value: cfg.spreadLag };
     positionVariable.material.uniforms.uZAmplitude = { value: cfg.zAmplitude };
@@ -228,6 +240,15 @@ export const ParticlesCircleScene = ({
     };
     positionVariable.material.uniforms.uHoverSpeedBoost = {
       value: cfg.hoverPreset?.hoverSpeedBoost ?? 0.0,
+    };
+    positionVariable.material.uniforms.uHold = {
+      value: holdRef ? holdRef.current : 0.0,
+    };
+    positionVariable.material.uniforms.uHoldContract = {
+      value: cfg.holdPreset?.holdContract ?? 0.0,
+    };
+    positionVariable.material.uniforms.uHoldSpeedBoost = {
+      value: cfg.holdPreset?.holdSpeedBoost ?? 0.0,
     };
     gpuCompute.setVariableDependencies(positionVariable, [positionVariable]);
 
@@ -275,7 +296,7 @@ export const ParticlesCircleScene = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl, fboWidth, staggerWarmup, startCompact, pointsResources]);
 
-  // Keep Stage 1, Stage 2 & Stage 3 uniforms updated live without rebuilding GPU FBOs
+  // Keep Stage 1, Stage 2, Stage 3 & Hold uniforms updated live without rebuilding GPU FBOs
   useEffect(() => {
     configRef.current = {
       spreadLag,
@@ -285,6 +306,7 @@ export const ParticlesCircleScene = ({
       zSpeed,
       colorPreset,
       hoverPreset,
+      holdPreset,
     };
 
     const sim = simRef.current;
@@ -298,6 +320,8 @@ export const ParticlesCircleScene = ({
       fboU.uMouseGlowDecay.value = colorPreset?.mouseGlowDecay ?? 0.95;
       fboU.uHoverContract.value = hoverPreset?.hoverContract ?? 0.0;
       fboU.uHoverSpeedBoost.value = hoverPreset?.hoverSpeedBoost ?? 0.0;
+      fboU.uHoldContract.value = holdPreset?.holdContract ?? 0.0;
+      fboU.uHoldSpeedBoost.value = holdPreset?.holdSpeedBoost ?? 0.0;
     }
 
     const ptU = pointsResources.pointsMaterial.uniforms;
@@ -320,6 +344,13 @@ export const ParticlesCircleScene = ({
       ptU.uHoverColorMix.value = 0.0;
       ptU.uHoverLumaBoost.value = 0.0;
     }
+    if (holdPreset) {
+      ptU.uHoldColorMix.value = holdPreset.holdColorMix;
+      ptU.uHoldLumaBoost.value = holdPreset.holdLumaBoost;
+    } else {
+      ptU.uHoldColorMix.value = 0.0;
+      ptU.uHoldLumaBoost.value = 0.0;
+    }
   }, [
     pointsResources,
     spreadLag,
@@ -329,6 +360,7 @@ export const ParticlesCircleScene = ({
     zSpeed,
     colorPreset,
     hoverPreset,
+    holdPreset,
   ]);
 
   useEffect(() => {
@@ -342,28 +374,28 @@ export const ParticlesCircleScene = ({
   }, [gl, pointsResources, pointScale, minBrightness, size.width, size.height]);
 
   useEffect(() => {
-    const mouse3D = mouse3DRef.current;
+    const pointerNdc = pointerNdcRef.current;
     if (!enableInteraction) {
-      mouse3D.set(-9999, -9999, 0);
+      pointerNdc.targetActive = 0;
+      pointerNdc.active = 0;
       return;
     }
 
     const handlePointerMove = (e) => {
       const w = window.innerWidth || 1;
       const h = window.innerHeight || 1;
-      pointerNdcRef.current.x = (e.clientX / w) * 2 - 1;
-      pointerNdcRef.current.y = -(e.clientY / h) * 2 + 1;
-      raycasterRef.current.setFromCamera(pointerNdcRef.current, camera);
-      raycasterRef.current.ray.intersectPlane(planeRef.current, mouse3D);
+      pointerNdc.x = (e.clientX / w) * 2 - 1;
+      pointerNdc.y = -(e.clientY / h) * 2 + 1;
+      pointerNdc.targetActive = 1;
     };
 
     const handlePointerLeave = () => {
-      mouse3D.set(-9999, -9999, 0);
+      pointerNdc.targetActive = 0;
     };
 
     const handlePointerEnd = (e) => {
       if (e.pointerType === "touch") {
-        mouse3D.set(-9999, -9999, 0);
+        pointerNdc.targetActive = 0;
       }
     };
 
@@ -385,9 +417,10 @@ export const ParticlesCircleScene = ({
       window.removeEventListener("pointerleave", handlePointerLeave);
       window.removeEventListener("pointerup", handlePointerEnd);
       window.removeEventListener("pointercancel", handlePointerEnd);
-      mouse3D.set(-9999, -9999, 0);
+      pointerNdc.targetActive = 0;
+      pointerNdc.active = 0;
     };
-  }, [camera, enableInteraction]);
+  }, [enableInteraction]);
 
   useFrame((_, delta) => {
     const sim = simRef.current;
@@ -421,6 +454,7 @@ export const ParticlesCircleScene = ({
     // - Locks 120Hz/144Hz tablets & monitors strictly to exact 60Hz simulation speed
     const dt = Math.min(delta, 0.05);
     const liveHover = hoverRef ? hoverRef.current : 0.0;
+    const liveHold = holdRef ? holdRef.current : 0.0;
     fboAccumulatorRef.current += dt;
 
     if (fboAccumulatorRef.current >= FIXED_FBO_STEP * 0.85) {
@@ -428,7 +462,31 @@ export const ParticlesCircleScene = ({
       if (spreadRef) {
         fboUniforms.uSpread.value = spreadRef.current;
       }
+
+      // Direct camera matrix unprojection (zero Raycaster, zero allocations, 100% synced with live parallax!)
+      const pointerNdc = pointerNdcRef.current;
+      const fadeRate = pointerNdc.targetActive > 0.5 ? 18 : 10;
+      pointerNdc.active +=
+        (pointerNdc.targetActive - pointerNdc.active) *
+        (1 - Math.exp(-fadeRate * dt));
+      if (pointerNdc.active < 0.002 && pointerNdc.targetActive === 0) {
+        pointerNdc.active = 0;
+      }
+      fboUniforms.uPointerActive.value = pointerNdc.active;
+
+      if (pointerNdc.active > 0.002) {
+        camera.updateMatrixWorld();
+        rayOriginRef.current.setFromMatrixPosition(camera.matrixWorld);
+        rayDirRef.current
+          .set(pointerNdc.x, pointerNdc.y, 0.5)
+          .applyMatrix4(camera.projectionMatrixInverse)
+          .applyMatrix4(camera.matrixWorld)
+          .sub(rayOriginRef.current)
+          .normalize();
+      }
+
       fboUniforms.uHover.value = liveHover;
+      fboUniforms.uHold.value = liveHold;
       elapsedRef.current += FIXED_FBO_STEP;
       fboUniforms.uTime.value = elapsedRef.current;
       sim.gpuCompute.compute();
@@ -442,6 +500,7 @@ export const ParticlesCircleScene = ({
 
     pointsResources.pointsMaterial.uniforms.uTime.value = elapsedRef.current;
     pointsResources.pointsMaterial.uniforms.uHover.value = liveHover;
+    pointsResources.pointsMaterial.uniforms.uHold.value = liveHold;
     if (opacityRef) {
       pointsResources.pointsMaterial.uniforms.uOpacity.value =
         opacityRef.current;
