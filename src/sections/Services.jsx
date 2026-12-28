@@ -14,8 +14,8 @@ const Services = () => {
   const [isNearViewport, setIsNearViewport] = useState(false);
   const isMobile = useMediaQuery({ maxWidth: "768px" });
   const text = isMobile
-    ? "Secure & Performant Full-Stack Web Apps | Smooth UX"
-    : `I build secure, high-performance \n full-stack web apps with smooth UX \n to drive growth, not headaches`;
+    ? "High-Performance 3D & Creative Web Experiences"
+    : `I build fast, visually engaging \n interactive web & 3D experiences \n engineered for fluid 60FPS UX`;
 
   const sectionRef = useRef(null);
   const servicesRefs = useRef([]);

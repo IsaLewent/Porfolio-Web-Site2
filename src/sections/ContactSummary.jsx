@@ -117,7 +117,7 @@ const ContactSummary = () => {
           <span className="font-bold italic">memorable</span> &{" "}
           <span className="font-bold italic"> inspiring </span>
           <br />
-          <span>web application</span>{" "}
+          <span>web experience</span>{" "}
           <span className="text-gold">together "</span>
         </p>
       </div>

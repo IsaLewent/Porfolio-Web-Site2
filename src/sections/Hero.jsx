@@ -277,9 +277,9 @@ const Hero = ({ autoStartHero = true }) => {
     isHeroVisible &&
     (autoStartHero || (isLoaded && !introBlocking));
 
-  const text = `I help growing brands and startups
-  gain an unfair advantage through
-  premium driven web apps`;
+  const text = `I help ambitious brands stand out
+  through interactive 3D WebGL
+  and motion-driven web experiences`;
 
   return (
     <div>
