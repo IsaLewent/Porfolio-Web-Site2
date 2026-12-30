@@ -54,8 +54,8 @@ const App = () => {
 
       <div>
         <Navbar />
-        <div id="smooth-wrapper" className="relative z-0">
-          <div id="smooth-content">
+        <div id="smooth-wrapper" className="relative z-0 bg-primary">
+          <div id="smooth-content" className="bg-primary">
             <Hero autoStartHero={false} />
             <ServicesSummary />
             <Services />

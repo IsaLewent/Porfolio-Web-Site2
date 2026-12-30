@@ -233,7 +233,7 @@ const Contact = () => {
     <section
       id="Contact"
       ref={sectionRef}
-      data-burger-theme="dark"
+      data-burger-bg="dark"
       className="flex flex-col bg-black justify-center overflow-hidden"
     >
       <div className="First-Section">

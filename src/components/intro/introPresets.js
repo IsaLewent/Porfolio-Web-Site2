@@ -57,19 +57,23 @@ export const PARTICLE_STAGE2_LOCKED = {
 };
 
 /**
- * Kilitlenen Parçacık Aşama 3 Profili (Hover Ön-Kilitlenme + 3D Kamera Paralaksı):
- * - Masaüstünde butona hover olunca nişangah köşeleriyle eş zamanlı %11 manyetik yaklaşma,
- *   1.45× yörünge hızlanması ve sıcak kehribar ön-parıltısı oluşturur (hold fazına drama alanı bırakır).
+ * Kilitlenen Parçacık Aşama 3 Profili (Hover Ön-Kilitlenme + Second-Order Dynamics 3D Paralaks):
+ * - Masaüstünde (ve fareli ortamlarda) Second-Order Dynamics (f=1.15, ζ=0.74, r=-0.6, gain=1.25)
+ *   ile hafif ön-gerilimli, ağır ve organik 3D fare paralaksı (kamera sallantısı olmadan).
+ * - Butona hover olunca nişangah köşeleriyle eş zamanlı %11 manyetik yaklaşma,
+ *   1.45× yörünge hızlanması ve sıcak kehribar ön-parıltısı oluşturur.
  * - Mobilde (`isPhone`) ve dokunmatik (`pointerType === "touch"`) etkileşimde sıfır yükle devre dışı bırakılır.
  */
 export const PARTICLE_STAGE3_LOCKED = {
   id: 2,
   name: "Güçlü Çekirdek Kilitlenmesi",
-  // +8% artırılmış 3D fare kamera paralaksı & yörünge rotasyonu
-  parallaxX: 0.432,
-  parallaxY: 0.302,
-  parallaxLookOffset: 0.108,
-  parallaxDamp: 5.5,
+  // Second-Order Dynamics parallax (parallaxGain = 1.25 uygulanmış değerler)
+  parallaxX: 0.54,
+  parallaxY: 0.3775,
+  parallaxLookOffset: 0.135,
+  parallaxFreqF: 1.15,
+  parallaxZeta: 0.74,
+  parallaxResponseR: -0.6,
   hoverContract: 0.11,
   hoverSpeedBoost: 0.45,
   hoverColor: [1.0, 0.72, 0.22],

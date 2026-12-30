@@ -26,7 +26,10 @@ export const CameraCurveController = ({
   const tempLookRef = useRef(new THREE.Vector3());
   const idleTimeRef = useRef(0);
   const pointerTargetRef = useRef({ x: 0, y: 0 });
-  const parallaxCurrentRef = useRef({ x: 0, y: 0 });
+  // Zero-allocation Second-Order Dynamics (f, ζ, r) state for organic parallax
+  const secPrevInputRef = useRef({ x: 0, y: 0 });
+  const secPosRef = useRef({ x: 0, y: 0 });
+  const secVelRef = useRef({ x: 0, y: 0 });
 
   const frontZ = useMemo(
     () => computeResponsiveFrontZ(size.width, size.height, preset.endFov),
@@ -113,18 +116,30 @@ export const CameraCurveController = ({
     return () => introTween.kill();
   }, [active, preset.duration, preset.ease, applyCameraIntro, onComplete]);
 
-  // Subtle pointer-driven 3D camera parallax during ENTER screen (zero React re-renders, auto-cleaned)
+  // Second-Order Dynamics pointer-driven 3D camera parallax during ENTER screen (zero React re-renders, auto-cleaned)
   useEffect(() => {
     const pointerTarget = pointerTargetRef.current;
-    const parallaxCurrent = parallaxCurrentRef.current;
+    const secPrev = secPrevInputRef.current;
+    const secPos = secPosRef.current;
+    const secVel = secVelRef.current;
 
-    if (!readyIdle || !parallaxPreset) {
+    const resetState = () => {
       pointerTarget.x = 0;
       pointerTarget.y = 0;
-      parallaxCurrent.x = 0;
-      parallaxCurrent.y = 0;
+      secPrev.x = 0;
+      secPrev.y = 0;
+      secPos.x = 0;
+      secPos.y = 0;
+      secVel.x = 0;
+      secVel.y = 0;
+    };
+
+    if (!readyIdle || !parallaxPreset) {
+      resetState();
       return;
     }
+
+    resetState();
 
     const handlePointerMove = (e) => {
       // Ignore touch drags so mobile/touch tablets never jitter camera parallax
@@ -162,15 +177,14 @@ export const CameraCurveController = ({
       window.removeEventListener("pointerleave", handlePointerReset);
       window.removeEventListener("pointerup", handlePointerReset);
       window.removeEventListener("pointercancel", handlePointerReset);
-      pointerTarget.x = 0;
-      pointerTarget.y = 0;
+      resetState();
     };
   }, [readyIdle, parallaxPreset]);
 
-  // Gentle organic idle breathing + optional damped 3D parallax + synchronized Hold camera tension pull
+  // Gentle organic idle breathing + Second-Order Dynamics 3D parallax (f, ζ, r) + Hold camera tension pull
   useFrame((_, delta) => {
     if (!readyIdle) return;
-    const dt = Math.min(delta, 0.05);
+    const dt = Math.min(Math.max(delta, 0.0005), 0.05);
     idleTimeRef.current += dt;
     const t = idleTimeRef.current;
 
@@ -190,18 +204,41 @@ export const CameraCurveController = ({
     const breathZ = Math.sin(t * 0.3) * 0.04 * holdDampen;
 
     if (parallaxPreset) {
-      const dampAlpha = 1 - Math.exp(-parallaxPreset.parallaxDamp * dt);
+      const f = parallaxPreset.parallaxFreqF ?? 1.15;
+      const z = parallaxPreset.parallaxZeta ?? 0.74;
+      const r = parallaxPreset.parallaxResponseR ?? -0.6;
+      const twoPiF = 2 * Math.PI * f;
+      const k1 = z / (Math.PI * f);
+      const k2 = 1 / (twoPiF * twoPiF);
+      const k3 = (r * z) / twoPiF;
+      const k2Stable = Math.max(
+        k2,
+        (dt * dt) * 0.5 + (dt * k1) * 0.5,
+        dt * k1,
+      );
+
       const targetX =
         pointerTargetRef.current.x * parallaxPreset.parallaxX * holdDampen;
       const targetY =
         pointerTargetRef.current.y * parallaxPreset.parallaxY * holdDampen;
-      parallaxCurrentRef.current.x +=
-        (targetX - parallaxCurrentRef.current.x) * dampAlpha;
-      parallaxCurrentRef.current.y +=
-        (targetY - parallaxCurrentRef.current.y) * dampAlpha;
 
-      const px = parallaxCurrentRef.current.x;
-      const py = parallaxCurrentRef.current.y;
+      const secPrev = secPrevInputRef.current;
+      const secPos = secPosRef.current;
+      const secVel = secVelRef.current;
+
+      // Clamp extreme 1-frame cursor-reentry derivative spikes while preserving natural anticipation
+      const xdX = THREE.MathUtils.clamp((targetX - secPrev.x) / dt, -18, 18);
+      const xdY = THREE.MathUtils.clamp((targetY - secPrev.y) / dt, -18, 18);
+      secPrev.x = targetX;
+      secPrev.y = targetY;
+
+      secPos.x += dt * secVel.x;
+      secPos.y += dt * secVel.y;
+      secVel.x += (dt * (targetX + k3 * xdX - secPos.x - k1 * secVel.x)) / k2Stable;
+      secVel.y += (dt * (targetY + k3 * xdY - secPos.y - k1 * secVel.y)) / k2Stable;
+
+      const px = secPos.x;
+      const py = secPos.y;
       camera.position.set(breathX + px, breathY + py, frontZ + breathZ - pullZ);
       camera.lookAt(
         px *

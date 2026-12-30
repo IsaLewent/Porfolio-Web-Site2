@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { socials } from "../constants";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -14,17 +14,111 @@ const Navbar = () => {
   const { isLoaded } = useContext(LoadingContext);
   const navRef = useRef(null);
   const burgerRef = useRef(null);
+  const lightOverlayRef = useRef(null);
+  const darkBgElsRef = useRef([]);
+  const lastClipRef = useRef("");
   const linksRef = useRef([]);
   const contactRef = useRef(null);
-  const toplineRef = useRef(null);
-  const middlelineRef = useRef(null);
-  const bottomlineref = useRef(null);
+
+  // Dual synchronized line refs (base: white lines on black; overlay: black lines on white)
+  const topLineBaseRef = useRef(null);
+  const midLineBaseRef = useRef(null);
+  const botLineBaseRef = useRef(null);
+  const topLineLightRef = useRef(null);
+  const midLineLightRef = useRef(null);
+  const botLineLightRef = useRef(null);
+
   const tl = useRef(null);
   const iconTl = useRef(null);
-  const isOverDarkRef = useRef(false);
   const [isOpen, setIsopen] = useState(false);
   const [showBurger, setShowBurger] = useState(true);
-  const [isOverDark, setIsOverDark] = useState(false);
+
+  /**
+   * Pixel-exact background-only 50/50 split via GPU clip-path (0 React re-renders, 0 mix-blend color shift!):
+   * - Completely ignores 3D models (gold Planet), headings, and images.
+   * - Splits smoothly pixel-by-pixel across dark section boundaries (#Services, #Contact,
+   *   ContactSummary black marquee) AND tracks the sliding black <nav> drawer edge in real time.
+   */
+  const syncBackgroundSplit = useCallback(() => {
+    const btn = burgerRef.current;
+    const overlay = lightOverlayRef.current;
+    if (!btn || !overlay) return;
+
+    // offsetTop/Left/Width/Height stay exact even while the fixed button animates transform: scale(0 <-> 1)
+    const btnTop = btn.offsetTop;
+    const btnLeft = btn.offsetLeft;
+    const btnW = btn.offsetWidth || 1;
+    const btnH = btn.offsetHeight || 1;
+
+    // 1. Check horizontal coverage of the sliding black <nav> drawer
+    let navLeftPct = 100;
+    const navEl = navRef.current;
+    if (navEl) {
+      const nr = navEl.getBoundingClientRect();
+      if (nr.right > btnLeft && nr.left < btnLeft + btnW) {
+        navLeftPct = Math.max(
+          0,
+          Math.min(100, ((nr.left - btnLeft) / btnW) * 100),
+        );
+      }
+    }
+
+    // 2. Check vertical overlap against dark section/marquee backgrounds ONLY
+    let secTopPct = 100;
+    let secBotPct = 0;
+    const darkEls = darkBgElsRef.current;
+    for (let i = 0; i < darkEls.length; i++) {
+      const r = darkEls[i].getBoundingClientRect();
+      if (
+        r.bottom > btnTop &&
+        r.top < btnTop + btnH &&
+        r.right > btnLeft &&
+        r.left < btnLeft + btnW
+      ) {
+        const t = Math.max(0, Math.min(100, ((r.top - btnTop) / btnH) * 100));
+        const b = Math.max(
+          0,
+          Math.min(100, ((r.bottom - btnTop) / btnH) * 100),
+        );
+        if (t < secTopPct) secTopPct = t;
+        if (b > secBotPct) secBotPct = b;
+      }
+    }
+
+    const hasSec = secBotPct > secTopPct + 0.05;
+    const hasNav = navLeftPct < 99.95;
+
+    let nextClip;
+    if (!hasSec && !hasNav) {
+      // Pure light background -> 100% black circle + 3 white lines
+      nextClip = "inset(100% 0% 0% 0%)";
+    } else if (navLeftPct <= 0.05 || (secTopPct <= 0.05 && secBotPct >= 99.95)) {
+      // Pure dark background or open menu -> 100% white circle + 3 black lines
+      nextClip = "inset(0% 0% 0% 0%)";
+    } else if (!hasNav) {
+      // Exact horizontal split along dark/light section boundary (e.g. 50/50 split!)
+      const bottomInset = Math.max(0, 100 - secBotPct);
+      nextClip = `inset(${secTopPct.toFixed(2)}% 0% ${bottomInset.toFixed(2)}% 0%)`;
+    } else if (!hasSec) {
+      // Exact vertical split following the sliding black <nav> drawer edge
+      nextClip = `inset(0% 0% 0% ${navLeftPct.toFixed(2)}%)`;
+    } else if (secBotPct >= 99.5) {
+      // Menu sliding while parked over a bottom-half dark section boundary (exact L-union)
+      const x = navLeftPct.toFixed(2);
+      const y = secTopPct.toFixed(2);
+      nextClip = `polygon(${x}% 0%, 100% 0%, 100% 100%, 0% 100%, 0% ${y}%, ${x}% ${y}%)`;
+    } else {
+      // Menu sliding while parked over a top-half dark section boundary (exact inverted-L union)
+      const x = navLeftPct.toFixed(2);
+      const y = secBotPct.toFixed(2);
+      nextClip = `polygon(0% 0%, 100% 0%, 100% 100%, ${x}% 100%, ${x}% ${y}%, 0% ${y}%)`;
+    }
+
+    if (nextClip !== lastClipRef.current) {
+      lastClipRef.current = nextClip;
+      overlay.style.clipPath = nextClip;
+    }
+  }, []);
 
   useGSAP(() => {
     gsap.set(navRef.current, {
@@ -44,7 +138,12 @@ const Navbar = () => {
     });
 
     tl.current = gsap
-      .timeline({ paused: true })
+      .timeline({
+        paused: true,
+        onUpdate: syncBackgroundSplit,
+        onComplete: syncBackgroundSplit,
+        onReverseComplete: syncBackgroundSplit,
+      })
       .to(navRef.current, {
         xPercent: 0,
         duration: 0.75,
@@ -72,16 +171,26 @@ const Navbar = () => {
         "<+0.15",
       );
 
+    const topLines = [topLineBaseRef.current, topLineLightRef.current].filter(
+      Boolean,
+    );
+    const midLines = [midLineBaseRef.current, midLineLightRef.current].filter(
+      Boolean,
+    );
+    const botLines = [botLineBaseRef.current, botLineLightRef.current].filter(
+      Boolean,
+    );
+
     iconTl.current = gsap
       .timeline({ paused: true })
-      .to(toplineRef.current, {
+      .to(topLines, {
         rotate: -45,
         y: 8,
         duration: 0.3,
         ease: "power2.inOut",
       })
       .to(
-        middlelineRef.current,
+        midLines,
         {
           scaleX: 0,
           opacity: 0,
@@ -91,7 +200,7 @@ const Navbar = () => {
         "<",
       )
       .to(
-        bottomlineref.current,
+        botLines,
         {
           rotate: 45,
           y: -8,
@@ -100,59 +209,32 @@ const Navbar = () => {
         },
         "<",
       );
-  }, []);
+  }, [syncBackgroundSplit]);
 
-  // Background-aware contrast detection: smoothly flips hamburger between
-  // Black bg + White 3 lines (over light sections) and White bg + Black 3 lines (over dark sections/marquees).
-  // Syncs natively with GSAP ScrollSmoother & pinned ContactSummary with zero idle CPU cost.
+  // Bind ScrollTrigger (syncs seamlessly with Desktop ScrollSmoother + pinned ContactSummary + Mobile native scroll)
   useEffect(() => {
     if (!isLoaded) return;
 
-    const darkEls = Array.from(
-      document.querySelectorAll('[data-burger-theme="dark"]'),
+    darkBgElsRef.current = Array.from(
+      document.querySelectorAll('[data-burger-bg="dark"]'),
     );
-    if (!darkEls.length) return;
-
-    const checkContrast = () => {
-      const btn = burgerRef.current;
-      if (!btn) return;
-      const cy = btn.offsetTop + btn.offsetHeight * 0.5;
-      const cx = btn.offsetLeft + btn.offsetWidth * 0.5;
-      let overDark = false;
-      for (let i = 0; i < darkEls.length; i++) {
-        const rect = darkEls[i].getBoundingClientRect();
-        if (
-          rect.top <= cy &&
-          rect.bottom >= cy &&
-          rect.left <= cx &&
-          rect.right >= cx
-        ) {
-          overDark = true;
-          break;
-        }
-      }
-      if (overDark !== isOverDarkRef.current) {
-        isOverDarkRef.current = overDark;
-        setIsOverDark(overDark);
-      }
-    };
 
     const st = ScrollTrigger.create({
       start: 0,
       end: "max",
-      onUpdate: checkContrast,
+      onUpdate: syncBackgroundSplit,
     });
 
-    ScrollTrigger.addEventListener("refresh", checkContrast);
-    window.addEventListener("resize", checkContrast, { passive: true });
-    checkContrast();
+    ScrollTrigger.addEventListener("refresh", syncBackgroundSplit);
+    window.addEventListener("resize", syncBackgroundSplit, { passive: true });
+    syncBackgroundSplit();
 
     return () => {
       st.kill();
-      ScrollTrigger.removeEventListener("refresh", checkContrast);
-      window.removeEventListener("resize", checkContrast);
+      ScrollTrigger.removeEventListener("refresh", syncBackgroundSplit);
+      window.removeEventListener("resize", syncBackgroundSplit);
     };
-  }, [isLoaded]);
+  }, [isLoaded, syncBackgroundSplit]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -281,16 +363,18 @@ const Navbar = () => {
           </div>
         </div>
       </nav>
+
+      {/* Dual-layer GPU clip-path hamburger:
+          - Base layer (light section bg): solid black circle + 3 white lines (immune to 3D models & text!)
+          - Clipped overlay (dark section bg / sliding menu): solid white circle + 3 black lines,
+            splitting pixel-perfectly 50/50 at section boundaries with 0 color distortion. */}
       <div
         ref={burgerRef}
         id="nav-hamburger-btn"
-        data-contrast-mode={isOpen || isOverDark ? "light" : "dark"}
         role="button"
         tabIndex={isLoaded ? 0 : -1}
         aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
-        className={`fixed z-[65] flex flex-col items-center justify-center gap-1.5 w-14 h-14 rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 shadow-[0_4px_20px_rgba(0,0,0,0.18)] transition-[transform,opacity,background-color] duration-300 ease-out will-change-transform ${
-          isOpen || isOverDark ? "bg-white" : "bg-black"
-        } ${
+        className={`fixed z-[65] overflow-hidden w-14 h-14 rounded-full md:w-18 md:h-18 lg:w-20 lg:h-20 top-4 md:top-6 right-5 md:right-10 lg:right-12 shadow-[0_4px_20px_rgba(0,0,0,0.16)] transition-[transform,opacity] duration-300 ease-out will-change-transform ${
           isLoaded ? "cursor-pointer pointer-events-auto" : "pointer-events-none"
         }`}
         onPointerEnter={(e) => {
@@ -315,24 +399,45 @@ const Navbar = () => {
             : { transform: "scale(0)", opacity: 0 }
         }
       >
-        <span
-          ref={toplineRef}
-          className={`h-0.5 w-7 md:w-9 lg:w-10 rounded-full transition-colors duration-300 ease-out ${
-            isOpen || isOverDark ? "bg-black" : "bg-white"
-          }`}
-        />
-        <span
-          ref={middlelineRef}
-          className={`h-0.5 w-7 md:w-9 lg:w-10 rounded-full transition-colors duration-300 ease-out ${
-            isOpen || isOverDark ? "bg-black" : "bg-white"
-          }`}
-        />
-        <span
-          ref={bottomlineref}
-          className={`h-0.5 w-7 md:w-9 lg:w-10 rounded-full transition-colors duration-300 ease-out ${
-            isOpen || isOverDark ? "bg-black" : "bg-white"
-          }`}
-        />
+        {/* Base Layer: Over Light Section Backgrounds -> Black Circle + 3 White Lines */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-full bg-black"
+        >
+          <span
+            ref={topLineBaseRef}
+            className="h-0.5 w-7 md:w-9 lg:w-10 rounded-full bg-white"
+          />
+          <span
+            ref={midLineBaseRef}
+            className="h-0.5 w-7 md:w-9 lg:w-10 rounded-full bg-white"
+          />
+          <span
+            ref={botLineBaseRef}
+            className="h-0.5 w-7 md:w-9 lg:w-10 rounded-full bg-white"
+          />
+        </div>
+
+        {/* Clipped Overlay Layer: Over Dark Section Backgrounds & Sliding Menu -> White Circle + 3 Black Lines */}
+        <div
+          ref={lightOverlayRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-full bg-white will-change-[clip-path]"
+          style={{ clipPath: "inset(100% 0% 0% 0%)" }}
+        >
+          <span
+            ref={topLineLightRef}
+            className="h-0.5 w-7 md:w-9 lg:w-10 rounded-full bg-black"
+          />
+          <span
+            ref={midLineLightRef}
+            className="h-0.5 w-7 md:w-9 lg:w-10 rounded-full bg-black"
+          />
+          <span
+            ref={botLineLightRef}
+            className="h-0.5 w-7 md:w-9 lg:w-10 rounded-full bg-black"
+          />
+        </div>
       </div>
     </>
   );

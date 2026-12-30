@@ -105,7 +105,7 @@ const ContactSummary = () => {
         items={items}
         reverse={false}
         className="text-white bg-black"
-        data-burger-theme="dark"
+        data-burger-bg="dark"
       />
 
       <div
